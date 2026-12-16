@@ -19,7 +19,7 @@ import android.os.Build
  */
 object LockNotifier {
     private const val CHANNEL = "lock_times"
-    private const val NOTIF_ID = 1001
+    const val NOTIF_ID = 1001
     private const val PLANS_ID = 1002
     private const val GROUP = "uz.namoz.vaqt.LOCK"
     const val ACTION_UPDATE = "uz.namoz.vaqt.UPDATE"
@@ -30,18 +30,19 @@ object LockNotifier {
         val settings = Settings.load(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!settings.lockScreen || !canNotify(ctx)) {
+            LockOverlay.sync(ctx)
             nm.cancel(NOTIF_ID)
             nm.cancel(PLANS_ID)
             cancelAlarm(ctx)
             return
         }
-        ensureChannel(ctx)
-        val s = Timeline.build(settings)
-        val wx = Weather.cached(ctx, settings, 3 * 3600_000L)
-        val screen = ScreenTime.todayMillis(ctx)
-        nm.notify(NOTIF_ID, buildTimes(ctx, s, wx, screen))
+        LockOverlay.sync(ctx)
+        val d = LockData.load(ctx)
+        val s = d.schedule
+        val screen = d.screenMs
+        nm.notify(NOTIF_ID, timesNotification(ctx, d))
 
-        val plans = Plans.items(ctx)
+        val plans = d.plans
         if (plans.isEmpty()) nm.cancel(PLANS_ID) else nm.notify(PLANS_ID, buildPlans(ctx, plans))
 
         val nextPrayer = s.next.time.toInstant().toEpochMilli() + 1_000
@@ -57,6 +58,12 @@ object LockNotifier {
     fun canNotify(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 33 ||
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Namoz vaqtlari bildirishnomasi (xizmat ham shuni ishlatadi). */
+    fun timesNotification(ctx: Context, d: LockData): Notification {
+        ensureChannel(ctx)
+        return buildTimes(ctx, d.schedule, d.weather, d.screenMs)
+    }
 
     private fun ensureChannel(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

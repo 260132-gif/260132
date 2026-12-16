@@ -13,6 +13,8 @@ data class Settings(
     val method: Method,
     val hanafi: Boolean,
     val lockScreen: Boolean,
+    /** Telefon yoqilganda qulf ustida katta ekran ko'rsatish. */
+    val lockOverlay: Boolean = true,
 ) {
     /** Bildirishnoma va sarlavhada ko'rsatiladigan nom. */
     val title: String get() = placeName
@@ -35,6 +37,7 @@ data class Settings(
                     .getOrDefault(Method.UZBEKISTAN),
                 hanafi = p.getBoolean("hanafi", true),
                 lockScreen = p.getBoolean("lock", true),
+                lockOverlay = p.getBoolean("overlay", true),
             )
         }
     }
@@ -49,6 +52,7 @@ data class Settings(
             .putString("method", method.name)
             .putBoolean("hanafi", hanafi)
             .putBoolean("lock", lockScreen)
+            .putBoolean("overlay", lockOverlay)
             .apply()
     }
 }

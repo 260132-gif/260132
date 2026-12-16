@@ -56,6 +56,9 @@ class MainActivity : Activity() {
     private lateinit var plansStatus: TextView
     private lateinit var screenText: TextView
     private lateinit var screenButton: Button
+    private lateinit var overlaySwitch: Switch
+    private lateinit var lockChecks: LinearLayout
+    private lateinit var lockSummary: TextView
     private lateinit var methodSpinner: Spinner
     private lateinit var asrSpinner: Spinner
     private lateinit var lockSwitch: Switch
@@ -90,6 +93,17 @@ class MainActivity : Activity() {
         plansStatus = findViewById(R.id.plansStatus)
         screenText = findViewById(R.id.screenText)
         screenButton = findViewById(R.id.screenButton)
+        overlaySwitch = findViewById(R.id.overlaySwitch)
+        lockChecks = findViewById(R.id.lockChecks)
+        lockSummary = findViewById(R.id.lockSummary)
+        overlaySwitch.isChecked = Settings.load(this).lockOverlay
+        overlaySwitch.setOnCheckedChangeListener { _, on ->
+            update(settings.copy(lockOverlay = on))
+            renderLockChecks()
+        }
+        findViewById<Button>(R.id.lockTest).setOnClickListener {
+            startActivity(Intent(this, LockScreenActivity::class.java))
+        }
         plansEdit.setText(Plans.text(this))
         findViewById<Button>(R.id.plansSave).setOnClickListener { savePlans() }
         findViewById<Button>(R.id.plansClear).setOnClickListener {
@@ -128,6 +142,7 @@ class MainActivity : Activity() {
         loadWeather(force = false)
         renderScreenTime()
         renderPlansStatus()
+        renderLockChecks()
     }
 
     override fun onPause() {
@@ -182,6 +197,7 @@ class MainActivity : Activity() {
         lockSwitch.isChecked = settings.lockScreen
         lockSwitch.setOnCheckedChangeListener { _, checked ->
             update(settings.copy(lockScreen = checked))
+            renderLockChecks()
             if (checked && !LockNotifier.canNotify(this) && Build.VERSION.SDK_INT >= 33) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
             }
@@ -215,6 +231,76 @@ class MainActivity : Activity() {
     private fun renderPlansStatus() {
         val n = Plans.items(this).size
         plansStatus.text = if (n == 0) "Hozircha reja yo'q." else "Blokirovka ekranida: $n ta ish"
+    }
+
+    /** Katta blokirovka ekrani ishlashi uchun kerakli ruxsatlar ro'yxati. */
+    private fun renderLockChecks() {
+        lockChecks.removeAllViews()
+        if (!settings.lockScreen || !settings.lockOverlay) {
+            lockSummary.text = "O'chirilgan. Faqat bildirishnoma ko'rsatiladi."
+            return
+        }
+        val notif = LockNotifier.canNotify(this)
+        val overlay = LockOverlay.canDrawOverlays(this)
+        val battery = LockOverlay.ignoresBattery(this)
+        lockSummary.text = if (notif && overlay) {
+            "Tayyor. Ekran o'chib yoqilganda qulf ustida ko'rinadi."
+        } else {
+            "Ishlashi uchun quyidagi ruxsatlarni bering (bir marta):"
+        }
+        addCheck("Bildirishnomalar", notif) {
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
+            else open(LockOverlay.appDetails(this))
+        }
+        addCheck("Boshqa ilovalar ustidan ko'rsatish", overlay) { open(LockOverlay.overlaySettings(this)) }
+        addCheck("Batareya cheklovisiz ishlash", battery) { open(LockOverlay.batterySettings(this)) }
+        val brandHint = if (LockOverlay.isXiaomiFamily) {
+            "Xiaomi: \"Qulflangan ekranda ko'rsatish\" va \"Fonda ishlayotganda oynalar ochish\"ni yoqing"
+        } else {
+            "Ba'zi telefonlarda: ilova sozlamalarida \"Qulflangan ekranda ko'rsatish\", \"Avtomatik ishga tushish\" bo'lsa, yoqing"
+        }
+        addCheck(brandHint, null) { LockOverlay.openBrandPermissions(this) }
+    }
+
+    /** ok = null – tekshirib bo'lmaydigan (ixtiyoriy) qadam. */
+    private fun addCheck(label: String, ok: Boolean?, action: () -> Unit) {
+        val dp = resources.displayMetrics.density
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, (10 * dp).toInt(), 0, 0)
+        }
+        row.addView(TextView(this).apply {
+            text = when (ok) { true -> "✅"; false -> "⚠️"; null -> "ℹ️" }
+            textSize = 16f
+            setPadding(0, 0, (10 * dp).toInt(), 0)
+        })
+        row.addView(TextView(this).apply {
+            text = label
+            textSize = 14f
+            setTextColor(0xFFE6F2EE.toInt())
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        if (ok != true) {
+            row.addView(Button(this).apply {
+                text = if (ok == null) "Ochish" else "Ruxsat"
+                isAllCaps = false
+                textSize = 13f
+                setTextColor(0xFFFFFFFF.toInt())
+                setBackgroundResource(R.drawable.button)
+                minWidth = 0
+                minimumWidth = 0
+                setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0)
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (40 * dp).toInt())
+                    .apply { marginStart = (8 * dp).toInt() }
+                setOnClickListener { action() }
+            })
+        }
+        lockChecks.addView(row)
+    }
+
+    private fun open(i: Intent) {
+        runCatching { startActivity(i) }.onFailure { runCatching { startActivity(LockOverlay.appDetails(this)) } }
     }
 
     private fun renderScreenTime() {
@@ -433,6 +519,7 @@ class MainActivity : Activity() {
                     toast("Bildirishnomaga ruxsat berilmasa, blokirovka ekranida ko'rinmaydi")
                 }
                 LockNotifier.refresh(this)
+                renderLockChecks()
             }
         }
     }

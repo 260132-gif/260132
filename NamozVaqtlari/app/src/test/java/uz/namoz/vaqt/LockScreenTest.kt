@@ -1,0 +1,83 @@
+package uz.namoz.vaqt
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.view.View
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSettings
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [26, 30, 34, 35], qualifiers = "w411dp-h891dp-xxhdpi")
+class LockScreenTest {
+
+    private val app get() = RuntimeEnvironment.getApplication() as Application
+
+    @Test
+    fun serviceOpensLockScreenWhenScreenTurnsOff() {
+        if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ShadowSettings.setCanDrawOverlays(true)
+
+        val svc = Robolectric.buildService(LockService::class.java).create().startCommand(0, 1).get()
+        val shadow = shadowOf(svc)
+        assertEquals(LockNotifier.NOTIF_ID, shadow.lastForegroundNotificationId)
+        assertNotNull(shadow.lastForegroundNotification)
+
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val started = shadowOf(app).nextStartedActivity
+        assertNotNull("katta ekran ochilmadi", started)
+        assertEquals(LockScreenActivity::class.java.name, started.component?.className)
+    }
+
+    @Test
+    fun noLockScreenWithoutOverlayPermissionOrWhenDisabled() {
+        ShadowSettings.setCanDrawOverlays(false)
+        LockService.showLockScreen(app)
+        assertNull(shadowOf(app).nextStartedActivity)
+
+        ShadowSettings.setCanDrawOverlays(true)
+        Settings.load(app).copy(lockOverlay = false).save(app)
+        LockService.showLockScreen(app)
+        assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    fun lockScreenRenders() {
+        Plans.save(app, "Ertalab yugurish\nBozorga borish\nOnamga qo'ng'iroq qilish")
+        val st = Settings.load(app)
+        app.getSharedPreferences("weather", android.content.Context.MODE_PRIVATE).edit()
+            .putString("json", WeatherTest.SAMPLE).putLong("at", System.currentTimeMillis())
+            .putFloat("lat", st.lat.toFloat()).putFloat("lng", st.lng.toFloat()).commit()
+
+        val a = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+        val root = a.window.decorView
+        val w = View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY)
+        val h = View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY)
+        root.measure(w, h)
+        root.layout(0, 0, 1233, 2673)
+        val bmp = Bitmap.createBitmap(1233, 2673, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
+        val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
+        File(out, "lock-sdk${Build.VERSION.SDK_INT}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        // "Ochish" – qulf bo'lmasa ekranni yopadi
+        a.findViewById<View>(R.id.unlock).performClick()
+        assertEquals(true, a.isFinishing)
+    }
+}
