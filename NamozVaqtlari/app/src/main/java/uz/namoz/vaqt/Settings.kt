@@ -4,6 +4,8 @@ import android.content.Context
 import java.time.ZoneId
 
 data class Settings(
+    /** Viloyat nomi (GPS bo'lsa bo'sh). */
+    val region: String,
     val placeName: String,
     val lat: Double,
     val lng: Double,
@@ -12,17 +14,22 @@ data class Settings(
     val hanafi: Boolean,
     val lockScreen: Boolean,
 ) {
+    /** Bildirishnoma va sarlavhada ko'rsatiladigan nom. */
+    val title: String get() = placeName
+
     companion object {
         private const val FILE = "settings"
 
         fun load(ctx: Context): Settings {
             val p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            val def = Cities.list.first()
+            val defRegion = Places.regions.first()
+            val def = defRegion.places.first { it.name.startsWith("Yunusobod") }
             return Settings(
+                region = p.getString("region", defRegion.name)!!,
                 placeName = p.getString("place", def.name)!!,
                 lat = p.getFloat("lat", def.lat.toFloat()).toDouble(),
                 lng = p.getFloat("lng", def.lng.toFloat()).toDouble(),
-                zone = runCatching { ZoneId.of(p.getString("zone", Cities.ZONE)) }
+                zone = runCatching { ZoneId.of(p.getString("zone", Places.ZONE)) }
                     .getOrDefault(ZoneId.systemDefault()),
                 method = runCatching { Method.valueOf(p.getString("method", Method.UZBEKISTAN.name)!!) }
                     .getOrDefault(Method.UZBEKISTAN),
@@ -34,6 +41,7 @@ data class Settings(
 
     fun save(ctx: Context) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putString("region", region)
             .putString("place", placeName)
             .putFloat("lat", lat.toFloat())
             .putFloat("lng", lng.toFloat())

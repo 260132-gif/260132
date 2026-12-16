@@ -50,6 +50,13 @@ class AppRunTest {
         val app = RuntimeEnvironment.getApplication() as Application
         if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
 
+        // Ob-havo keshi va ertangi rejalar oldindan tayyorlanadi
+        val st = Settings.load(app)
+        app.getSharedPreferences("weather", android.content.Context.MODE_PRIVATE).edit()
+            .putString("json", WeatherTest.SAMPLE).putLong("at", System.currentTimeMillis())
+            .putFloat("lat", st.lat.toFloat()).putFloat("lng", st.lng.toFloat()).commit()
+        Plans.save(app, "Ertalab yugurish\nBozorga borish\n\nKitob o'qish – 20 bet")
+
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         val root = activity.window.decorView
@@ -59,15 +66,34 @@ class AppRunTest {
         val rows = activity.findViewById<android.widget.LinearLayout>(R.id.rows)
         assertEquals(7, rows.childCount)
 
-        // Shaharni almashtirish – xatosiz ishlashi kerak
-        activity.findViewById<android.widget.Spinner>(R.id.citySpinner).setSelection(18)
+        // Viloyat va tumanni almashtirish – xatosiz ishlashi kerak
+        val nm0 = app.getSystemService(NotificationManager::class.java)
+        val title0 = shadowOf(nm0).allNotifications.first { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.contains("—") == true }
+        println("NOTIF sub=" + title0.extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        val region = activity.findViewById<android.widget.Spinner>(R.id.regionSpinner)
+        val samarqand = Places.regions.indexOfFirst { it.name == "Samarqand viloyati" }
+        region.setSelection(samarqand)
         shadowOf(android.os.Looper.getMainLooper()).idle()
+        val city = activity.findViewById<android.widget.Spinner>(R.id.citySpinner)
+        val urgut = Places.regions[samarqand].places.indexOfFirst { it.name == "Urgut tumani" }
+        city.setSelection(urgut)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val now = Settings.load(app)
+        assertEquals("Samarqand viloyati", now.region)
+        assertEquals("Urgut tumani", now.placeName)
+        // Yangi joyda ham bildirishnoma qayta yaratiladi (ob-havo keshi Toshkent uchun – endi ko'rinmasligi kerak)
+        save(root, "main-urgut", 1233, 0)
 
         // Blokirovka bildirishnomasi
         val nm = app.getSystemService(NotificationManager::class.java)
         val posted = shadowOf(nm).allNotifications
         assertTrue("bildirishnoma chiqmadi", posted.isNotEmpty())
-        val n = posted.first()
+        val n = posted.first { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.contains("—") == true }
+        val plansN = posted.firstOrNull { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("Rejalar") == true }
+        assertNotNull("rejalar bildirishnomasi chiqmadi", plansN)
+        assertEquals(Notification.VISIBILITY_PUBLIC, plansN!!.visibility)
+        println("PLANS title=" + plansN.extras.getCharSequence(Notification.EXTRA_TITLE))
+        println("PLANS lines=" + plansN.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString(" | "))
         assertEquals(Notification.VISIBILITY_PUBLIC, n.visibility)
         println("NOTIF title=" + n.extras.getCharSequence(Notification.EXTRA_TITLE))
         println("NOTIF text=" + n.extras.getCharSequence(Notification.EXTRA_TEXT))
@@ -87,6 +113,11 @@ class AppRunTest {
 
         // Qayta yuklash (BOOT_COMPLETED) xatosiz
         UpdateReceiver().onReceive(app, android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED))
+
+        // "Hammasi bajarildi" tugmasi rejalarni tozalaydi
+        UpdateReceiver().onReceive(app, android.content.Intent(LockNotifier.ACTION_PLANS_DONE))
+        assertTrue(Plans.items(app).isEmpty())
+        assertTrue(shadowOf(nm).allNotifications.none { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("Rejalar") == true })
 
         controller.pause().stop().destroy()
     }

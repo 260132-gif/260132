@@ -3,7 +3,10 @@ package uz.namoz.vaqt
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings as AndroidSettings
+import android.widget.EditText
 import android.graphics.Typeface
 import android.location.Location
 import android.location.LocationManager
@@ -27,6 +30,7 @@ import java.time.ZonedDateTime
 import java.time.chrono.HijrahDate
 import java.time.temporal.ChronoField
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
 
@@ -46,10 +50,22 @@ class MainActivity : Activity() {
     private lateinit var nextTime: TextView
     private lateinit var nextLeft: TextView
     private lateinit var rowsBox: LinearLayout
+    private lateinit var regionSpinner: Spinner
     private lateinit var citySpinner: Spinner
+    private lateinit var plansEdit: EditText
+    private lateinit var plansStatus: TextView
+    private lateinit var screenText: TextView
+    private lateinit var screenButton: Button
     private lateinit var methodSpinner: Spinner
     private lateinit var asrSpinner: Spinner
     private lateinit var lockSwitch: Switch
+    private lateinit var wxTop: View
+    private lateinit var wxTemp: TextView
+    private lateinit var wxPhrase: TextView
+    private lateinit var wxDetails: TextView
+    private lateinit var wxDays: LinearLayout
+    private lateinit var wxStatus: TextView
+    private var wxLoading = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,10 +84,32 @@ class MainActivity : Activity() {
         nextTime = findViewById(R.id.nextTime)
         nextLeft = findViewById(R.id.nextLeft)
         rowsBox = findViewById(R.id.rows)
+        regionSpinner = findViewById(R.id.regionSpinner)
         citySpinner = findViewById(R.id.citySpinner)
+        plansEdit = findViewById(R.id.plansEdit)
+        plansStatus = findViewById(R.id.plansStatus)
+        screenText = findViewById(R.id.screenText)
+        screenButton = findViewById(R.id.screenButton)
+        plansEdit.setText(Plans.text(this))
+        findViewById<Button>(R.id.plansSave).setOnClickListener { savePlans() }
+        findViewById<Button>(R.id.plansClear).setOnClickListener {
+            plansEdit.setText("")
+            savePlans()
+        }
+        screenButton.setOnClickListener {
+            runCatching { startActivity(Intent(AndroidSettings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                .onFailure { toast("Sozlamalarni ochib bo'lmadi") }
+        }
         methodSpinner = findViewById(R.id.methodSpinner)
         asrSpinner = findViewById(R.id.asrSpinner)
         lockSwitch = findViewById(R.id.lockSwitch)
+        wxTop = findViewById(R.id.wxTop)
+        wxTemp = findViewById(R.id.wxTemp)
+        wxPhrase = findViewById(R.id.wxPhrase)
+        wxDetails = findViewById(R.id.wxDetails)
+        wxDays = findViewById(R.id.wxDays)
+        wxStatus = findViewById(R.id.wxStatus)
+        findViewById<View>(R.id.wxCard).setOnClickListener { loadWeather(force = true) }
 
         settings = Settings.load(this)
         setupControls()
@@ -87,6 +125,9 @@ class MainActivity : Activity() {
         super.onResume()
         handler.post(ticker)
         LockNotifier.refresh(this)
+        loadWeather(force = false)
+        renderScreenTime()
+        renderPlansStatus()
     }
 
     override fun onPause() {
@@ -100,19 +141,32 @@ class MainActivity : Activity() {
         }
 
     private fun setupControls() {
-        val cityNames = Cities.list.map { it.name } + listOf(GPS_LABEL)
-        citySpinner.adapter = spinnerAdapter(cityNames)
-        val idx = Cities.list.indexOfFirst { it.name == settings.placeName }
-        citySpinner.setSelection(if (idx >= 0) idx else cityNames.lastIndex, false)
-        citySpinner.onItemSelectedListener = onSelect { pos ->
-            if (pos < Cities.list.size) {
-                val c = Cities.list[pos]
-                update(settings.copy(placeName = c.name, lat = c.lat, lng = c.lng, zone = ZoneId.of(Cities.ZONE)))
-            } else if (Cities.list.none { it.name == settings.placeName }) {
-                // allaqachon GPS joylashuv tanlangan
+        val regionNames = Places.regions.map { it.name } + listOf(GPS_LABEL)
+        regionSpinner.adapter = spinnerAdapter(regionNames)
+        val found = Places.find(settings.region, settings.placeName)
+        val isGps = settings.region.isEmpty()
+        val rIdx = when {
+            isGps -> regionNames.lastIndex
+            found != null -> found.first
+            else -> 0
+        }
+        regionSpinner.setSelection(rIdx, false)
+        fillPlaces(if (isGps) -1 else rIdx, found?.second ?: 0)
+
+        regionSpinner.onItemSelectedListener = onSelect { pos ->
+            if (pos >= Places.regions.size) {
+                if (settings.region.isNotEmpty()) requestLocation()
+                citySpinner.visibility = View.GONE
+            } else if (Places.regions[pos].name != settings.region) {
+                fillPlaces(pos, 0)
+                choosePlace(pos, 0)
             } else {
-                requestLocation()
+                citySpinner.visibility = View.VISIBLE
             }
+        }
+        citySpinner.onItemSelectedListener = onSelect { pos ->
+            val r = regionSpinner.selectedItemPosition
+            if (r < Places.regions.size) choosePlace(r, pos)
         }
 
         methodSpinner.adapter = spinnerAdapter(Method.entries.map { it.title })
@@ -134,6 +188,46 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun fillPlaces(region: Int, select: Int) {
+        if (region < 0) {
+            citySpinner.visibility = View.GONE
+            return
+        }
+        citySpinner.visibility = View.VISIBLE
+        citySpinner.adapter = spinnerAdapter(Places.regions[region].places.map { it.name })
+        citySpinner.setSelection(select, false)
+    }
+
+    private fun choosePlace(region: Int, index: Int) {
+        val r = Places.regions[region]
+        val p = r.places.getOrNull(index) ?: return
+        if (r.name == settings.region && p.name == settings.placeName) return
+        update(settings.copy(region = r.name, placeName = p.name, lat = p.lat, lng = p.lng, zone = ZoneId.of(Places.ZONE)))
+    }
+
+    private fun savePlans() {
+        Plans.save(this, plansEdit.text.toString())
+        LockNotifier.refresh(this)
+        renderPlansStatus()
+        toast(if (Plans.items(this).isEmpty()) "Rejalar tozalandi" else "Saqlandi — blokirovka ekranida ko'rinadi")
+    }
+
+    private fun renderPlansStatus() {
+        val n = Plans.items(this).size
+        plansStatus.text = if (n == 0) "Hozircha reja yo'q." else "Blokirovka ekranida: $n ta ish"
+    }
+
+    private fun renderScreenTime() {
+        val ms = ScreenTime.todayMillis(this)
+        if (ms == null) {
+            screenText.text = "Ekran vaqtini ko'rsatish uchun \"Foydalanish tarixi\" ruxsatini bering: ro'yxatdan \"Namoz Vaqtlari\"ni toping va yoqing."
+            screenButton.visibility = View.VISIBLE
+        } else {
+            screenText.text = "Bugun: ${ScreenTime.format(ms)}"
+            screenButton.visibility = View.GONE
+        }
+    }
+
     private fun onSelect(block: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
         override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
             if (!initializing) block(pos)
@@ -147,13 +241,68 @@ class MainActivity : Activity() {
         s.save(this)
         render()
         LockNotifier.refresh(this)
+        loadWeather(force = false)
+    }
+
+    private fun loadWeather(force: Boolean) {
+        renderWeather()
+        if (wxLoading || (!force && !Weather.isStale(this, settings))) return
+        wxLoading = true
+        if (Weather.cached(this, settings) == null) wxStatus.text = "Ob-havo yuklanmoqda…"
+        val s = settings
+        Weather.fetchAsync(this, s) { f ->
+            wxLoading = false
+            if (isDestroyed) return@fetchAsync
+            if (f == null && Weather.cached(this, settings) == null) {
+                wxStatus.text = "Ob-havoni olib bo'lmadi. Internetni tekshiring, qayta urinish uchun bosing."
+            }
+            renderWeather()
+            if (f != null) LockNotifier.refresh(this)
+        }
+    }
+
+    private fun renderWeather() {
+        val f = Weather.cached(this, settings)
+        if (f == null) {
+            wxTop.visibility = View.GONE
+            wxDays.visibility = View.GONE
+            if (!wxLoading) wxStatus.text = "Ob-havo hali yuklanmagan. Yangilash uchun bosing."
+            return
+        }
+        wxTop.visibility = View.VISIBLE
+        wxDays.visibility = View.VISIBLE
+        wxTemp.text = Weather.deg(f.now.temp)
+        wxPhrase.text = "${Weather.icon(f.now.code)} ${Weather.describe(f.now.code)}"
+        wxDetails.text = buildList {
+            add("his qilinishi ${Weather.deg(f.now.feels)}")
+            if (f.now.wind >= 0) add("shamol ${f.now.wind.roundToInt()} km/soat")
+            if (f.now.humidity >= 0) add("namlik ${f.now.humidity}%")
+        }.joinToString(" · ")
+
+        wxDays.removeAllViews()
+        val dp = resources.displayMetrics.density
+        for ((i, d) in f.days.take(5).withIndex()) {
+            val cell = TextView(this).apply {
+                val name = if (i == 0) "Bugun" else SHORT_DAYS[d.date.dayOfWeek.value - 1]
+                val rain = if (d.precip > 0) "\n💧${d.precip}%" else ""
+                text = "$name\n${Weather.icon(d.code)}\n${Weather.deg(d.max)} / ${Weather.deg(d.min)}$rain"
+                gravity = Gravity.CENTER
+                textSize = 12f
+                setTextColor(0xFFE6F2EE.toInt())
+                setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            wxDays.addView(cell)
+        }
+        val mins = ((System.currentTimeMillis() - f.fetchedAt) / 60_000).coerceAtLeast(0)
+        wxStatus.text = "Open-Meteo · " + (if (mins < 1) "hozirgina yangilandi" else "$mins daqiqa oldin yangilandi") + " · yangilash uchun bosing"
     }
 
     private fun render() {
         val now = ZonedDateTime.now(settings.zone)
         val s = Timeline.build(settings, now)
 
-        placeView.text = "📍 ${s.place}"
+        placeView.text = if (settings.region.isEmpty()) "📍 ${s.place}" else "📍 ${s.place}\n${settings.region}"
         dateView.text = formatDate(now)
 
         nextTitle.text = "Keyingi: ${s.next.kind.title}"
@@ -265,10 +414,11 @@ class MainActivity : Activity() {
     }
 
     private fun applyLocation(loc: Location) {
-        val name = GPS_LABEL + String.format(Locale.US, " (%.3f, %.3f)", loc.latitude, loc.longitude)
-        update(settings.copy(placeName = name, lat = loc.latitude, lng = loc.longitude, zone = ZoneId.systemDefault()))
+        val name = "Joriy joylashuv" + String.format(Locale.US, " (%.3f, %.3f)", loc.latitude, loc.longitude)
+        update(settings.copy(region = "", placeName = name, lat = loc.latitude, lng = loc.longitude, zone = ZoneId.systemDefault()))
         initializing = true
-        citySpinner.setSelection(Cities.list.size, false)
+        regionSpinner.setSelection(Places.regions.size, false)
+        citySpinner.visibility = View.GONE
         initializing = false
         toast("Joylashuv saqlandi")
     }
@@ -292,7 +442,8 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_LOC = 1
         private const val REQ_NOTIF = 2
-        private const val GPS_LABEL = "Joriy joylashuv"
+        private const val GPS_LABEL = "📍 Joriy joylashuv (GPS)"
+        private val SHORT_DAYS = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")
         private val WEEKDAYS = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
         private val MONTHS = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr")
         private val HIJRI = listOf(

@@ -12,26 +12,46 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 /**
- * Blokirovka ekranida doimiy ko'rinadigan bildirishnoma.
- * Har bir vaqt kirganda AlarmManager orqali yangilanadi.
+ * Blokirovka ekranida doimiy ko'rinadigan ikki bildirishnoma:
+ *  1) namoz vaqtlari + ob-havo + ekran vaqti;
+ *  2) ertangi rejalar (agar yozilgan bo'lsa).
+ * Har bir vaqt kirganda (va ekran vaqti uchun ~15 daqiqada) yangilanadi.
  */
 object LockNotifier {
     private const val CHANNEL = "lock_times"
     private const val NOTIF_ID = 1001
+    private const val PLANS_ID = 1002
+    private const val GROUP = "uz.namoz.vaqt.LOCK"
     const val ACTION_UPDATE = "uz.namoz.vaqt.UPDATE"
+    const val ACTION_PLANS_DONE = "uz.namoz.vaqt.PLANS_DONE"
+    private const val SCREEN_TIME_REFRESH_MS = 15 * 60_000L
 
     fun refresh(ctx: Context) {
         val settings = Settings.load(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (!settings.lockScreen || !canNotify(ctx)) {
             nm.cancel(NOTIF_ID)
+            nm.cancel(PLANS_ID)
             cancelAlarm(ctx)
             return
         }
         ensureChannel(ctx)
         val s = Timeline.build(settings)
-        nm.notify(NOTIF_ID, build(ctx, s))
-        scheduleAlarm(ctx, s.next.time.toInstant().toEpochMilli() + 1_000)
+        val wx = Weather.cached(ctx, settings, 3 * 3600_000L)
+        val screen = ScreenTime.todayMillis(ctx)
+        nm.notify(NOTIF_ID, buildTimes(ctx, s, wx, screen))
+
+        val plans = Plans.items(ctx)
+        if (plans.isEmpty()) nm.cancel(PLANS_ID) else nm.notify(PLANS_ID, buildPlans(ctx, plans))
+
+        val nextPrayer = s.next.time.toInstant().toEpochMilli() + 1_000
+        if (screen != null) {
+            // Ekran vaqti uchun tez-tez yangilash: uyg'otmaydigan (RTC) alarm – telefon yonganda ishlaydi
+            val soon = System.currentTimeMillis() + SCREEN_TIME_REFRESH_MS
+            if (soon < nextPrayer) scheduleAlarm(ctx, soon, wakeup = false) else scheduleAlarm(ctx, nextPrayer, wakeup = true)
+        } else {
+            scheduleAlarm(ctx, nextPrayer, wakeup = true)
+        }
     }
 
     fun canNotify(ctx: Context): Boolean =
@@ -43,8 +63,8 @@ object LockNotifier {
         if (nm.getNotificationChannel(CHANNEL) != null) return
         // DEFAULT muhimlik – ba'zi telefonlar "jim" bildirishnomalarni blokirovkada yashiradi.
         // Ovoz va tebranish o'chirilgan.
-        val ch = NotificationChannel(CHANNEL, "Blokirovka ekrani – vaqtlar", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Namoz vaqtlari, quyosh chiqishi/botishi va tahajjud vaqtini blokirovka ekranida ko'rsatadi"
+        val ch = NotificationChannel(CHANNEL, "Blokirovka ekrani", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Namoz vaqtlari, ob-havo, ekran vaqti va ertangi rejalarni blokirovka ekranida ko'rsatadi"
             setSound(null, null)
             enableVibration(false)
             enableLights(false)
@@ -54,39 +74,67 @@ object LockNotifier {
         nm.createNotificationChannel(ch)
     }
 
-    private fun build(ctx: Context, s: Schedule): Notification {
+    private fun openApp(ctx: Context) = PendingIntent.getActivity(
+        ctx, 0, Intent(ctx, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun base(ctx: Context) = Notification.Builder(ctx, CHANNEL)
+        .setSmallIcon(R.drawable.ic_stat_moon)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
+        .setColor(0xFF1E6F5C.toInt())
+        .setContentIntent(openApp(ctx))
+
+    private fun buildTimes(ctx: Context, s: Schedule, wx: Forecast?, screenMs: Long?): Notification {
         val f = Timeline::fmt
-        val nextTitle = "${s.next.kind.title} — ${f(s.next.time)}"
         val compact = s.rows.filter { it.kind != Kind.TAHAJJUD }.joinToString("  ") {
             "${shortName(it.kind)} ${f(it.time)}"
         }
-        val big = s.rows.joinToString("\n") { e ->
-            val time = if (e.end != null) "${f(e.time)} – ${f(e.end)}" else f(e.time)
-            val mark = if (e == s.next) "▶ " else ""
-            "$mark${e.kind.title}:  $time"
+        val lines = mutableListOf<String>()
+        wx?.let {
+            val d = it.days.firstOrNull()
+            lines += Weather.short(it) + (d?.let { t -> "  (${Weather.deg(t.min)} … ${Weather.deg(t.max)})" } ?: "")
         }
+        screenMs?.let { lines += "Ekran vaqti bugun: ${ScreenTime.format(it)}" }
+        s.rows.forEach { e ->
+            val time = if (e.end != null) "${f(e.time)} – ${f(e.end)}" else f(e.time)
+            lines += (if (e == s.next) "▶ " else "") + "${e.kind.title}:  $time"
+        }
+        val sub = listOfNotNull(s.place, wx?.let { Weather.short(it) }).joinToString(" · ")
 
-        val open = PendingIntent.getActivity(
-            ctx, 0, Intent(ctx, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-
-        return Notification.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_moon)
-            .setContentTitle(nextTitle)
+        return base(ctx)
+            .setContentTitle("${s.next.kind.title} — ${f(s.next.time)}")
             .setContentText(compact)
-            .setSubText(s.place)
-            .setStyle(Notification.BigTextStyle().bigText(big))
+            .setSubText(sub)
+            .setStyle(Notification.BigTextStyle().bigText(lines.joinToString("\n")))
             .setWhen(s.next.time.toInstant().toEpochMilli())
             .setShowWhen(true)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_REMINDER)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setColor(0xFF1E6F5C.toInt())
-            .setContentIntent(open)
+            .setSortKey("1")
+            .build()
+    }
+
+    private fun buildPlans(ctx: Context, items: List<String>): Notification {
+        val style = Notification.InboxStyle().setBigContentTitle("Rejalar (${items.size})")
+        items.take(7).forEach { style.addLine("• $it") }
+        if (items.size > 7) style.setSummaryText("yana ${items.size - 7} ta")
+        val done = PendingIntent.getBroadcast(
+            ctx, 1, Intent(ctx, UpdateReceiver::class.java).setAction(ACTION_PLANS_DONE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return base(ctx)
+            .setSmallIcon(R.drawable.ic_stat_note)
+            .setContentTitle("Rejalar (${items.size})")
+            .setContentText(items.joinToString(" · "))
+            .setStyle(style)
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setSortKey("2")
+            .addAction(Notification.Action.Builder(null, "Hammasi bajarildi", done).build())
             .build()
     }
 
@@ -106,9 +154,9 @@ object LockNotifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun scheduleAlarm(ctx: Context, atMillis: Long) {
+    private fun scheduleAlarm(ctx: Context, atMillis: Long, wakeup: Boolean) {
         val am = ctx.getSystemService(AlarmManager::class.java)
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, alarmIntent(ctx))
+        am.setAndAllowWhileIdle(if (wakeup) AlarmManager.RTC_WAKEUP else AlarmManager.RTC, atMillis, alarmIntent(ctx))
     }
 
     private fun cancelAlarm(ctx: Context) {

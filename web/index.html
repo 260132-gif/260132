@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Namoz vaqtlari</title>
-<meta name="claude:search" content="O'zbekiston shaharlari uchun namoz vaqtlari: bomdod, quyosh chiqishi, peshin, asr, shom, xufton va tahajjud. Chapda telefon blokirovka ekrani namunasi va undagi bildirishnoma, o'ngda kunlik jadval va sozlamalar. Tungi osmon ranglaridagi prayer times sahifasi.">
+<meta name="claude:search" content="O'zbekistonning barcha viloyat, shahar va tumanlari uchun namoz vaqtlari va ob-havo: bomdod, quyosh chiqishi, peshin, asr, shom, xufton, tahajjud, harorat va 5 kunlik prognoz. Chapda telefon blokirovka ekrani namunasi va undagi bildirishnoma, o'ngda kunlik jadval va sozlamalar. Tungi osmon ranglaridagi prayer times sahifasi.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#081a24;--bg2:#0e2f3a;--ink:#eef6f3;--mute:#9fbdb5;--line:#ffffff1f;--gold:#ffd27a;--teal:#1e6f5c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{background:var(--bg2)}
+[hidden]{display:none!important}
 body{background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%) fixed;color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
 .wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
@@ -48,6 +50,20 @@ li svg{flex:none}
 label{display:grid;gap:6px;color:var(--mute);font-size:14px}
 select{font:inherit;font-size:16px;min-height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#0b2530;color:var(--ink)}
 select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wx{padding:20px 24px;border-radius:22px;background:#ffffff12;margin-bottom:14px}
+.wx .top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.wx .tmp{font-size:clamp(44px,7vw,60px);font-weight:300;line-height:1}
+.wx .ph{font-size:18px;font-weight:600}
+.wx .det{color:var(--mute);font-size:14px;margin-top:6px}
+.wx .aq{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+.wx .aq i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.days>div{text-align:center;padding:10px 4px;border-radius:12px;background:#ffffff0d;font-size:14px}
+.days b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.days span{display:block;font-size:12px;color:var(--mute)}
+.wx .msg{color:var(--mute);font-size:14px}
+.wx button{font:inherit;font-size:15px;min-height:44px;margin-top:10px;padding:0 16px;border-radius:12px;border:0;background:var(--teal);color:#fff;cursor:pointer}
+.nw{margin-top:2px;color:#2c3836;font-weight:600}
 .note{color:var(--mute);font-size:14px;margin-top:18px;max-width:70ch}
 .dl{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;margin-top:18px;border-radius:12px;background:var(--teal);color:#fff;font-weight:600;text-decoration:none}
 </style>
@@ -73,6 +89,7 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
           <div class="notif">
             <div class="nh"><i><svg width="14" height="14" viewBox="0 0 24 24"><path fill="#fff" d="M12.5 2.5A9.5 9.5 0 1 0 21.5 14.5A7.5 7.5 0 1 1 12.5 2.5Z"/></svg></i><span id="nhead">Namoz Vaqtlari</span></div>
             <div class="nt" id="ntitle"></div>
+            <div class="nw" id="nwx" hidden></div>
             <div class="nl" id="nlist"></div>
           </div>
         </div>
@@ -89,15 +106,27 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
         <div class="r" id="nr"></div>
       </div>
 
+      <section class="wx" id="wx" aria-live="polite">
+        <div class="msg" id="wxmsg">Ob-havo yuklanmoqda…</div>
+        <div id="wxbody" hidden>
+          <div class="top"><div class="tmp" id="wxt"></div><div><div class="ph" id="wxp"></div><div class="det" id="wxd"></div></div></div>
+          <div class="aq" id="wxaq" hidden><i id="wxaqc"></i><span id="wxaqt"></span></div>
+          <div class="days" id="wxdays"></div>
+          <div class="det" id="wxsrc"></div>
+        </div>
+        <button id="wxbtn" type="button" hidden>Qayta urinish</button>
+      </section>
+
       <ul id="rows"></ul>
 
       <div class="set">
-        <label>Shahar<select id="city"></select></label>
+        <label>Viloyat<select id="reg"></select></label>
+        <label>Shahar yoki tuman<select id="city"></select></label>
         <label>Hisoblash usuli<select id="method"></select></label>
         <label>Asr (mazhab)<select id="asr"><option value="1">Hanafiy</option><option value="0">Shofiiy</option></select></label>
       </div>
 
-      <p class="note">Tahajjud — tunning oxirgi uchdan bir qismi (quyosh botishidan bomdodgacha). Vaqtlar Android ilovadagi formula bilan astronomik hisoblanadi va rasmiy taqvimdan 1–3 daqiqa farq qilishi mumkin. Chapdagi telefon — ilova blokirovka ekranida qanday ko'rinishining namunasi.</p>
+      <p class="note">Ob-havo — AccuWeather ma'lumotlari, sizning AccuWeather ulanmangiz orqali olinadi. Tahajjud — tunning oxirgi uchdan bir qismi (quyosh botishidan bomdodgacha). Joylar ro'yxati GeoNames (CC BY 4.0) asosida. Vaqtlar Android ilovadagi formula bilan astronomik hisoblanadi va rasmiy taqvimdan 1–3 daqiqa farq qilishi mumkin. Chapdagi telefon — ilova blokirovka ekranida qanday ko'rinishining namunasi.</p>
       <a class="dl" href="https://github.com/260132-gif/260132/raw/claude/dazzling-franklin-7fn0my/apk/NamozVaqtlari.apk">APK'ni GitHub'dan yuklab olish</a>
     </div>
   </div>
@@ -105,7 +134,9 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
 
 <script>
 {
-const CITIES=[["Toshkent",41.2995,69.2401],["Andijon",40.7821,72.3442],["Angren",41.0167,70.1436],["Buxoro",39.7681,64.4556],["Chirchiq",41.4689,69.5822],["Denov",38.2667,67.9],["Farg'ona",40.3842,71.7843],["Guliston",40.4897,68.7842],["Jizzax",40.1158,67.8422],["Kattaqo'rg'on",39.8989,66.2561],["Marg'ilon",40.4711,71.7247],["Mo'ynoq",43.7683,59.0214],["Namangan",40.9983,71.6726],["Navoiy",40.0844,65.3792],["Nukus",42.4531,59.6103],["Olmaliq",40.8447,69.5986],["Qarshi",38.8606,65.7891],["Qo'qon",40.5286,70.9425],["Samarqand",39.6542,66.9597],["Shahrisabz",39.0578,66.8342],["Termiz",37.2242,67.2783],["Urganch",41.5506,60.6317],["Xiva",41.3783,60.3639],["Zarafshon",41.5747,64.2014]];
+// Joylar: GeoNames (CC BY 4.0) asosida, tuman markazi koordinatalari
+const REG=[["Toshkent shahri",[["Bektemir tumani",41.2329,69.3398],["Chilonzor tumani",41.2678,69.2008],["Mirobod tumani",41.275,69.3003],["Mirzo Ulug‘bek tumani",41.3293,69.3462],["Olmazor tumani",41.3598,69.2255],["Shayxontohur tumani",41.3228,69.2103],["Sirg‘ali tumani",41.2193,69.2243],["Uchtepa tumani",41.297,69.1753],["Yakkasaroy tumani",41.2814,69.2493],["Yashnobod tumani",41.2842,69.3364],["Yunusobod tumani",41.3586,69.289]]],["Toshkent viloyati",[["Angren shahri",41.0167,70.1436],["Bekobod shahri",40.2158,69.2514],["Chirchiq shahri",41.4689,69.5822],["Ohangaron shahri",40.9064,69.6383],["Olmaliq shahri",40.8447,69.5983],["Yangiobod shahri",41.1278,70.1078],["Yangiyo‘l shahri",41.1133,69.055],["Bekobod tumani",40.4167,69.1667],["Bo‘ka tumani",40.75,69.1667],["Bo‘stonliq tumani",41.6667,70.0],["Chinoz tumani",41.0,68.8333],["Ohangaron tumani",41.0,70.0],["Oqqo‘rg‘on tumani",40.9,69.0833],["O‘rta Chirchiq tumani",41.0833,69.3333],["Parkent tumani",41.3,69.6667],["Piskent tumani",40.8333,69.5],["Qibray tumani",41.5,69.5],["Quyi Chirchiq tumani",40.9167,69.0],["Toshkent tumani",41.4,69.2],["Yangiyo‘l tumani",41.1667,69.0],["Yuqori Chirchiq tumani",41.25,69.524],["Zangiota tumani",41.25,69.0833]]],["Andijon viloyati",[["Andijon shahri",40.7858,72.3509],["Asaka shahri",40.6333,72.25],["Qorasuv shahri",40.7341,72.8846],["Shahrixon shahri",40.7107,72.0579],["Xonobod shahri",40.7976,73.0047],["Andijon tumani",40.8,72.4167],["Asaka tumani",40.6667,72.25],["Baliqchi tumani",40.8667,72.0],["Bo‘z tumani",40.6667,71.9167],["Buloqboshi tumani",40.6167,72.4667],["Izboskan tumani",40.9167,72.25],["Jalaquduq tumani",40.75,72.6667],["Marhamat tumani",40.5,72.3167],["Oltinko‘l tumani",40.8,72.1667],["Paxtaobod tumani",40.9333,72.5],["Qo‘rg‘ontepa tumani",40.75,72.8333],["Shahrixon tumani",40.7167,72.0667],["Ulug‘nor tumani",40.75,71.7],["Xo‘jaobod tumani",40.6667,72.5833]]],["Buxoro viloyati",[["Buxoro shahri",39.7703,64.4307],["Kogon shahri",39.7272,64.5572],["Buxoro tumani",39.5354,64.3992],["G‘ijduvon tumani",40.5201,64.8276],["Jondor tumani",40.0,63.75],["Kogon tumani",39.736,64.586],["Olot tumani",39.1667,64.1667],["Peshku tumani",40.4167,63.8333],["Qorako‘l tumani",39.507,63.8488],["Qorovulbozor tumani",39.4742,64.7705],["Romiton tumani",39.94,64.347],["Shofirkon tumani",40.5,64.3333],["Vobkent tumani",39.9799,64.5381]]],["Farg‘ona viloyati",[["Farg‘ona shahri",40.3842,71.7889],["Marg‘ilon shahri",40.4711,71.7247],["Qo‘qon shahri",40.5303,70.9424],["Quva shahri",40.5236,72.0617],["Quvasoy shahri",40.3079,71.9697],["Bag‘dod tumani",40.45,71.2],["Beshariq tumani",40.4333,70.6],["Buvayda tumani",40.5833,71.1667],["Dang‘ara tumani",40.6001,70.8922],["Farg‘ona tumani",40.25,71.75],["Furqat tumani",40.5021,70.7619],["Oltiariq tumani",40.4167,71.5],["O‘zbekiston tumani",40.3333,70.8333],["Qo‘shtepa tumani",40.5332,71.5751],["Quva tumani",40.5,72.0833],["Rishton tumani",40.3667,71.25],["So‘x tumani",40.0442,71.0942],["Toshloq tumani",40.5,71.8333],["Uchko‘prik tumani",40.5833,71.0],["Yozyovon tumani",40.65,71.7333]]],["Jizzax viloyati",[["Jizzax shahri",40.1158,67.8422],["Arnasoy tumani",40.5,67.8667],["Baxmal tumani",39.75,67.8333],["Do‘stlik tumani",40.5833,68.0833],["Forish tumani",40.6667,67.25],["G‘allaorol tumani",40.0,67.4167],["Jizzax tumani",40.0833,67.8333],["Mirzacho‘l tumani",40.6667,68.0833],["Paxtakor tumani",40.3333,68.0],["Zafarobod tumani",40.3661,67.7772],["Zarbdor tumani",40.1667,68.1667],["Zomin tumani",40.0,68.3333]]],["Xorazm viloyati",[["Pitnak shahri",41.2222,61.3067],["Urganch shahri",41.55,60.6333],["Xiva shahri",41.3783,60.3639],["Bog‘ot tumani",41.315,60.8533],["Gurlan tumani",41.8333,60.3333],["Hazorasp tumani",41.25,61.1667],["Qo‘shko‘pir tumani",41.5,60.3333],["Shovot tumani",41.6667,60.25],["Urganch tumani",41.5127,60.5292],["Xiva tumani",41.3333,60.4167],["Xonqa tumani",41.4667,60.7833],["Yangiariq tumani",41.3333,60.5833],["Yangibozor tumani",41.7037,60.4839]]],["Namangan viloyati",[["Namangan shahri",40.9983,71.6726],["Chortoq tumani",41.1667,71.8333],["Chust tumani",41.0033,71.2379],["Kosonsoy tumani",41.233,71.5828],["Mingbuloq tumani",40.7373,71.2285],["Namangan tumani",40.9201,71.6472],["Norin tumani",40.9167,72.0],["Pop tumani",40.8665,71.1148],["To‘raqo‘rg‘on tumani",41.0072,71.4718],["Uchqo‘rg‘on tumani",41.0772,72.1082],["Uychi tumani",41.0413,71.8987],["Yangiqo‘rg‘on tumani",41.25,71.75]]],["Navoiy viloyati",[["Navoiy shahri",40.0844,65.3792],["Zarafshon shahri",41.5747,64.2014],["Karmana tumani",40.0202,65.2156],["Konimex tumani",40.21,64.98],["Navbahor tumani",40.2492,65.3049],["Nurota tumani",40.4829,65.8675],["Qiziltepa tumani",39.9167,65.0],["Tomdi tumani",42.225,65.2346],["Uchquduq tumani",42.15,63.5522],["Xatirchi tumani",40.1667,66.0]]],["Qashqadaryo viloyati",[["Qarshi shahri",38.8531,65.8186],["Shahrisabz shahri",39.0521,66.8208],["Chiroqchi tumani",39.1976,66.5075],["Dehqonobod tumani",38.3333,66.6667],["G‘uzor tumani",38.5396,66.201],["Kasbi tumani",38.8755,65.4612],["Kitob tumani",39.1607,67.0306],["Koson tumani",39.1308,65.7441],["Mirishkor tumani",38.9007,64.9162],["Muborak tumani",39.3172,65.2704],["Nishon tumani",38.5833,65.5833],["Qamashi tumani",38.7626,66.5771],["Qarshi tumani",38.828,65.8762],["Shahrisabz tumani",39.0,67.1667],["Usmon Yusupov tumani",38.8272,65.2448],["Yakkabog‘ tumani",38.893,66.7713]]],["Qoraqalpog‘iston Respublikasi",[["Nukus shahri",42.4586,59.6058],["Amudaryo tumani",42.1495,60.095],["Beruniy tumani",42.1667,61.0],["Bo‘zatov tumani",43.1522,59.33],["Chimboy tumani",43.0096,59.6744],["Ellikqala tumani",42.3558,61.7638],["Kegeyli tumani",42.7217,59.6583],["Mo‘ynoq tumani",43.8258,59.6707],["Nukus tumani",42.4804,59.6908],["Qanliko‘l tumani",42.7867,58.9378],["Qorao‘zak tumani",42.6667,60.1667],["Qo‘ng‘irot tumani",43.5,57.5],["Shumanay tumani",42.7105,58.8917],["Taxtako‘pir tumani",43.246,60.995],["To‘rtko‘l tumani",41.6242,61.7268],["Xo‘jayli tumani",42.5132,59.3055]]],["Samarqand viloyati",[["Kattaqo‘rg‘on shahri",39.9055,66.2656],["Oqtosh shahri",39.9269,65.9256],["Samarqand shahri",39.6633,66.9709],["Urgut shahri",39.4069,67.2417],["Bulung‘ur tumani",39.75,67.3333],["Ishtixon tumani",40.0,66.5],["Jomboy tumani",39.75,67.1667],["Kattaqo‘rg‘on tumani",39.95,66.3],["Narpay tumani",39.9167,66.0],["Nurobod tumani",39.65,65.8511],["Oqdaryo tumani",39.8333,66.8],["Pastdarg‘om tumani",39.65,66.6667],["Paxtachi tumani",40.0,65.75],["Payariq tumani",40.0,66.9167],["Qo‘shrabot tumani",40.3333,66.5],["Samarqand tumani",39.5833,66.9167],["Toyloq tumani",39.5833,67.1167],["Urgut tumani",39.4167,67.1667]]],["Sirdaryo viloyati",[["Baxt shahri",40.7184,68.6946],["Guliston shahri",40.4897,68.7842],["Shirin shahri",40.2333,69.12],["Sirdaryo shahri",40.8395,68.6619],["Yangiyer shahri",40.2769,68.8255],["Boyovut tumani",40.3667,69.0],["Guliston tumani",40.5,68.9167],["Mehnatobod tumani",40.3333,68.6667],["Mirzaobod tumani",40.5,68.5833],["Oqoltin tumani",40.5,68.3333],["Sayhunobod tumani",40.7167,68.85],["Sharof Rashidov tumani",40.3333,68.3333],["Sirdaryo tumani",40.8333,68.6667],["Xovos tumani",40.2672,68.905]]],["Surxondaryo viloyati",[["Denov shahri",38.2667,67.9],["Termiz shahri",37.2392,67.2764],["Angor tumani",37.4167,67.1667],["Bandixon tumani",37.8333,67.3667],["Boysun tumani",38.25,67.25],["Denov tumani",38.3268,67.8337],["Jarqo‘rg‘on tumani",37.5,67.5],["Muzrabod tumani",37.4167,66.8333],["Oltinsoy tumani",38.2,67.75],["Qiziriq tumani",37.6667,67.25],["Qumqo‘rg‘on tumani",38.0,67.5833],["Sariosiyo tumani",38.6667,67.8],["Sherobod tumani",37.75,66.8333],["Sho‘rchi tumani",38.0,67.8333],["Termiz tumani",37.3167,67.5],["Uzun tumani",38.1667,68.1667]]]];
+const CAP=["Tashkent","Tashkent","Andijan","Bukhara","Fergana","Jizzakh","Urgench","Namangan","Navoiy","Karshi","Nukus","Samarkand","Gulistan","Termez"];
 const METHODS=[["O'zbekiston (15° / 15°)",15,15],["Muslim World League (18° / 17°)",18,17],["Karachi (18° / 18°)",18,18],["Misr (19.5° / 17.5°)",19.5,17.5]];
 const NAMES=["Tahajjud","Bomdod","Quyosh chiqishi","Peshin","Asr","Shom · quyosh botishi","Xufton"];
 const ICON=[
@@ -141,15 +172,18 @@ function compute(y,m,d,lat,lng,fa,ia,hanafi){
 const ymd=(base,off)=>{const t=new Date(Date.UTC(base[0],base[1]-1,base[2]+off));return[t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate()]};
 const hm=m=>{m=((Math.floor(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
 
-let st={c:0,m:0,h:1};
-try{const s=JSON.parse(localStorage.getItem("nv")||"null");if(s)st={...st,...s}}catch(e){}
+let st={r:0,p:Math.max(0,REG[0][1].findIndex(x=>x[0].startsWith("Yunusobod"))),m:0,h:1};
+try{const s=JSON.parse(localStorage.getItem("nv2")||"null");if(s&&REG[s.r]&&REG[s.r][1][s.p])st={...st,...s}}catch(e){}
+const place=()=>REG[st.r][1][st.p];
 
-$("city").innerHTML=CITIES.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join("");
+$("reg").innerHTML=REG.map((r,i)=>`<option value="${i}">${r[0]}</option>`).join("");
+const fillCity=()=>{$("city").innerHTML=REG[st.r][1].map((c,i)=>`<option value="${i}">${c[0]}</option>`).join("")};
+fillCity();
 $("method").innerHTML=METHODS.map((m,i)=>`<option value="${i}">${m[0]}</option>`).join("");
-$("city").value=st.c;$("method").value=st.m;$("asr").value=st.h;
+$("reg").value=st.r;$("city").value=st.p;$("method").value=st.m;$("asr").value=st.h;
 
 function render(){
-  const [name,lat,lng]=CITIES[st.c],[,fa,ia]=METHODS[st.m];
+  const [name,lat,lng]=place(),[,fa,ia]=METHODS[st.m];
   const now=new Date(Date.now()+TZ*3600e3);
   const today=[now.getUTCFullYear(),now.getUTCMonth()+1,now.getUTCDate()];
   const nowMin=now.getUTCHours()*60+now.getUTCMinutes()+now.getUTCSeconds()/60;
@@ -161,7 +195,7 @@ function render(){
   const next=all.find(e=>e[1]>nowMin);
   let rows=ev(0);if(nowMin>=rows[1][1])rows=[ev(1)[0],...rows.slice(1)];
 
-  $("sub").textContent=`${name} · ${WD[now.getUTCDay()]}, ${today[2]}-${MO[today[1]-1]} ${today[0]}`;
+  $("sub").textContent=`${name}, ${REG[st.r][0]} · ${WD[now.getUTCDay()]}, ${today[2]}-${MO[today[1]-1]} ${today[0]}`;
   $("nk").textContent="Keyingi: "+NAMES[next[0]];
   $("nv").textContent=hm(next[1]);
   const left=Math.max(0,next[1]-nowMin),lh=Math.floor(left/60),lm=Math.floor(left%60);
@@ -180,7 +214,96 @@ function render(){
   $("nlist").innerHTML=rows.map(e=>{const on=e[0]==next[0]&&e[1]==next[1],t=hm(e[1])+(e[2]!=null?" – "+hm(e[2]):"");return on?`<b>▶ ${NAMES[e[0]]}: ${t}</b>`:`${NAMES[e[0]]}: ${t}`}).join("\n");
 }
 
-for(const [id,k] of [["city","c"],["method","m"],["asr","h"]])$(id).addEventListener("change",e=>{st[k]=+e.target.value;try{localStorage.setItem("nv",JSON.stringify(st))}catch(x){}render()});
+// ---- Ob-havo (AccuWeather ulanmasi) ----
+const AW="AccuWeather";
+let mcp=null,wxSeq=0;
+const show=(id,on)=>{$(id).hidden=!on};
+function wxMessage(text,retry){show("wxbody",false);$("wxmsg").textContent=text;show("wxmsg",true);show("wxbtn",!!retry);show("nwx",false)}
+function errText(e){
+  switch(e&&e.code){
+    case "server_not_connected":case "server_not_found":case "selection_required":return["AccuWeather ulanmagan — claude.ai → Settings → Connectors bo'limida ulang.",false];
+    case "needs_reauth":return["AccuWeather ulanmasini qayta ulang: claude.ai → Settings → Connectors.",false];
+    case "not_in_manifest":case "approval_required":case "consent_required":return["Ob-havo uchun AccuWeather'ga ruxsat berilmadi.",true];
+    case "blocked_by_policy":return["Bu ko'rinishda ob-havo mavjud emas.",false];
+    case "held_export":return[e.message||"Bu ko'rinishda ob-havo mavjud emas.",false];
+    case "not_granted":case "capability_disabled":case "capability_removed":return["Bu ko'rinishda ob-havo mavjud emas.",false];
+    default:return["Ob-havoni hozir olib bo'lmadi.",true];
+  }
+}
+async function call(tool,input,ttl){
+  const opts={cache:{staleTime:ttl,gcTime:Math.max(ttl,3600e3)}};
+  try{return(await mcp.callTool(AW,tool,input,opts)).payload}
+  catch(e){
+    if(e&&e.retryable){await new Promise(r=>setTimeout(r,(e.retryAfterMs||800)+Math.random()*700));return(await mcp.callTool(AW,tool,input,opts)).payload}
+    throw e;
+  }
+}
+const km=(a,b,c,d)=>{const r=Math.PI/180,x=(d-b)*r*Math.cos((a+c)/2*r),y=(c-a)*r;return Math.hypot(x,y)*6371};
+// AccuWeather nomni taxminiy qidiradi: topilgan punkt tanlangan joyga yaqinligini tekshiramiz
+async function locKey(r,p){
+  const id="nvloc_"+r+"_"+p;
+  try{const v=JSON.parse(localStorage.getItem(id)||"null");if(v&&v.key)return v}catch(e){}
+  const [nm,lat,lng]=REG[r][1][p];
+  const base=nm.replace(/ (tumani|shahri)$/,"").replace(/[‘’'`]/g,"");
+  const tries=r===0?[[CAP[r],60,true]]:[[base+", Uzbekistan",40,false],[CAP[r]+", Uzbekistan",250,true]];
+  for(const [q,lim,fb] of tries){
+    const res=await call("widgets-search-claude",{queryParams:{query:q}},7*864e5);
+    const key=res&&res.results&&res.results[0]&&res.results[0].locationKey;
+    if(!key)continue;
+    const cur=await call("widgets-current-claude",{queryParams:{locationKey:String(key),unit:"metric",lang:"uz"}},30*60e3);
+    const inf=cur&&cur.location&&cur.location.info;
+    if(inf&&typeof inf.latitude==="number"&&km(lat,lng,inf.latitude,inf.longitude)<=lim){
+      const v={key:String(key),fallback:fb&&r!==0,dist:Math.round(km(lat,lng,inf.latitude,inf.longitude))};
+      try{localStorage.setItem(id,JSON.stringify(v))}catch(e){}
+      return v;
+    }
+  }
+  throw{code:"no_location"};
+}
+async function loadWeather(){
+  const seq=++wxSeq,ri=st.r,pi=st.p;
+  if(!mcp){wxMessage("Bu ko'rinishda ob-havo mavjud emas.",false);return}
+  if(!$("wxbody").hidden){}else wxMessage("Ob-havo yuklanmoqda…",false);
+  try{
+    const lk=await locKey(ri,pi);
+    const q={queryParams:{locationKey:lk.key,unit:"metric",lang:"uz"}};
+    const [cur,day]=await Promise.all([call("widgets-current-claude",q,30*60e3),call("widgets-daily-claude",q,60*60e3)]);
+    if(seq!==wxSeq)return;
+    const c=cur&&cur.currentConditions;
+    if(!c)throw{code:"bad_shape"};
+    const x=c.extended||{};
+    $("wxt").textContent=c.temperature||"";
+    $("wxp").textContent=c.phrase||"";
+    $("wxd").textContent=[c.realFeel&&("his qilinishi "+c.realFeel),x.wind&&("shamol "+x.wind),x.humidity&&("namlik "+x.humidity)].filter(Boolean).join(" · ");
+    const aq=cur.currentAirQuality;
+    if(aq&&aq.category){$("wxaqt").textContent="Havo sifati: "+aq.category;$("wxaqc").style.background=/^#[0-9a-f]{3,8}$/i.test(aq.categoryColor||"")?aq.categoryColor:"#9fbdb5";show("wxaq",true)}else show("wxaq",false);
+    const days=((day&&day.dailyForecast)||[]).slice(0,5);
+    const box=$("wxdays");box.textContent="";
+    for(const d of days){
+      const el=document.createElement("div"),b=document.createElement("b"),t=document.createElement("div"),sp=document.createElement("span");
+      b.textContent=d.dayOfWeek||d.displayDate||"";
+      t.textContent=((d.day&&d.day.displayTemperature)||"")+" / "+((d.night&&d.night.displayTemperature)||"");
+      sp.textContent=(d.day&&d.day.iconPhrase)||"";
+      el.append(b,t,sp);box.append(el);
+    }
+    const loc=cur.location||{};
+    $("wxsrc").textContent="AccuWeather · "+(loc.localizedName||REG[ri][1][pi][0])+(lk.fallback?" (eng yaqin topilgan punkt, ~"+lk.dist+" km)":"")+(loc.localTime?" · "+loc.localTime+" holatiga":"");
+    show("wxmsg",false);show("wxbtn",false);show("wxbody",true);
+    $("nwx").textContent=(c.temperature||"")+" · "+(c.phrase||"");show("nwx",true);
+  }catch(e){
+    if(seq!==wxSeq)return;
+    if(e&&e.code==="no_location"){wxMessage("Bu shahar uchun ob-havo topilmadi.",false);return}
+    const [t,r]=errText(e);wxMessage(t,r);
+  }
+}
+$("wxbtn").addEventListener("click",loadWeather);
+(async()=>{try{mcp=await window.claude?.use?.("mcp")}catch(e){mcp=null}loadWeather();setInterval(loadWeather,30*60e3)})();
+
+for(const [id,k] of [["reg","r"],["city","p"],["method","m"],["asr","h"]])$(id).addEventListener("change",e=>{
+  st[k]=+e.target.value;
+  if(k==="r"){st.p=0;fillCity();$("city").value=0}
+  try{localStorage.setItem("nv2",JSON.stringify(st))}catch(x){}
+  render();if(k==="r"||k==="p")loadWeather()});
 render();
 setInterval(render,1000);
 }

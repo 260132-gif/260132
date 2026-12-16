@@ -8,7 +8,7 @@ import java.time.ZonedDateTime
 
 class TimelineTest {
     private val zone = ZoneId.of("Asia/Tashkent")
-    private val s = Settings("Toshkent", 41.2995, 69.2401, zone, Method.UZBEKISTAN, true, true)
+    private val s = Settings("Toshkent shahri", "Yunusobod tumani", 41.2995, 69.2401, zone, Method.UZBEKISTAN, true, true)
 
     @Test
     fun worksEveryMinuteOfSeveralDays() {
