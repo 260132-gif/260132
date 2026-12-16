@@ -1,17 +1,18 @@
-// Блок ҳисоби — Telegram бот сервери (Cloudflare Worker)
-// Махфий калитлар (Settings → Variables and Secrets):
-//   BOT_TOKEN, FB_PHONE (998XXXXXXXXX), FB_PIN
+// Блок ҳисоби — Telegram бот сервери (Cloudflare Worker), кўп фойдаланувчили
+// Керак: махфий калит BOT_TOKEN ва KV binding (номи KV).
+// Ҳар бир Telegram чат ўз телефон рақами ва ПИН-коди билан киради; ПИН сақланмайди, фақат Firebase refresh token.
 // Ўрнатгандан кейин бир марта https://<worker>/setup ни очинг — webhook ва меню ўрнатилади.
 const FB_KEY = "AIzaSyCeUCKAeYXcQJNgjgEB7vcP5xwNkmPspnU";
 const FB_PID = "blok-hisobi";
 const MON = ["Январ","Феврал","Март","Апрел","Май","Июн","Июл","Август","Сентябр","Октябр","Ноябр","Декабр"];
 const KB = { keyboard: [[{ text: "📋 Кунлик" }, { text: "📅 Ойлик" }], [{ text: "👷 Ишчилар" }, { text: "🐄 Чорва" }]], resize_keyboard: true, is_persistent: true };
-
-let AUTH = { id: null, uid: null, exp: 0 };
+const ASK_PH = { keyboard: [[{ text: "📱 Рақамимни юбориш", request_contact: true }]], resize_keyboard: true, one_time_keyboard: true };
+const NOKB = { remove_keyboard: true };
+const TOK = {}; // uid -> {id, exp}
 
 export default {
   async fetch(req, env0, ctx) {
-    const env = clean(env0);
+    const env = { BOT_TOKEN: String(env0.BOT_TOKEN || "").trim().replace(/^bot/i, "").replace(/\s+/g, ""), KV: env0.KV };
     const url = new URL(req.url);
     if (req.method !== "POST") {
       if (url.pathname === "/setup") return setup(env, url.origin);
@@ -26,32 +27,24 @@ export default {
 };
 
 // ---------- Созлаш ----------
-function clean(e) {
-  let ph = String(e.FB_PHONE || "").replace(/\D/g, "");
-  if (ph.length === 9) ph = "998" + ph;
-  const tok = String(e.BOT_TOKEN || "").trim().replace(/^bot/i, "").replace(/\s+/g, "");
-  const pin = String(e.FB_PIN || "").replace(/\D/g, "");
-  return { BOT_TOKEN: tok, FB_PHONE: ph, FB_PIN: pin };
-}
 async function hookSecret(env) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("blok:" + env.BOT_TOKEN));
   return [...new Uint8Array(h)].slice(0, 24).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function setup(env, origin) {
   const out = [];
-  if (!env.BOT_TOKEN || !env.FB_PHONE || !env.FB_PIN) return new Response("BOT_TOKEN, FB_PHONE ва FB_PIN киритилмаган", { status: 500 });
-  const out0 = [];
-  if (!/^\d+:[\w-]{30,}$/.test(env.BOT_TOKEN)) out0.push("⚠️ BOT_TOKEN нотўғри кўринади (" + env.BOT_TOKEN.length + " белги). Масалан: 123456789:AA...");
-  if (env.FB_PHONE.length !== 12) out0.push("⚠️ FB_PHONE нотўғри: " + env.FB_PHONE.length + " та рақам. Масалан: 998901234567");
-  if (env.FB_PIN.length !== 4) out0.push("⚠️ FB_PIN 4 та рақам бўлиши керак");
-  try { await token(env); out.push("✅ Firebase'га кирилди"); } catch (e) { out.push("❌ Firebase: " + e.message); }
+  if (!/^\d+:[\w-]{30,}$/.test(env.BOT_TOKEN)) out.push("⚠️ BOT_TOKEN нотўғри кўринади (" + env.BOT_TOKEN.length + " белги, тўғриси ~46). Масалан: 123456789:AA...");
+  out.push(env.KV ? "✅ Хотира (KV)" : "❌ KV уланмаган");
+  const me = await tg(env, "getMe", {});
+  out.push((me.ok ? "✅ Бот: @" + me.result.username : "❌ Бот токени ишламади: " + (me.description || "")));
   const w = await tg(env, "setWebhook", { url: origin + "/hook", secret_token: await hookSecret(env), allowed_updates: ["message"], drop_pending_updates: true });
-  out.push((w.ok ? "✅" : "❌") + " Webhook: " + (w.description || ""));
+  out.push((w.ok ? "✅" : "❌") + " Webhook " + (w.ok ? "" : w.description || ""));
   const c = await tg(env, "setMyCommands", { commands: [
     { command: "kunlik", description: "📋 Бугунги кунлик" }, { command: "oylik", description: "📅 Шу ой" },
-    { command: "ishchilar", description: "👷 Ишчилар давомати" }, { command: "chorva", description: "🐄 Чорва" }] });
+    { command: "ishchilar", description: "👷 Ишчилар давомати" }, { command: "chorva", description: "🐄 Чорва" },
+    { command: "chiqish", description: "🚪 Аккаунтдан чиқиш" }] });
   out.push((c.ok ? "✅" : "❌") + " Меню");
-  return new Response(out0.concat(out).join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(out.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
 // ---------- Telegram ----------
@@ -59,9 +52,9 @@ async function tg(env, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  return r.json();
+  try { return await r.json(); } catch (e) { return { ok: false, description: "HTTP " + r.status }; }
 }
-const send = (env, chat, text, extra = {}) => tg(env, "sendMessage", Object.assign({ chat_id: chat, text, parse_mode: "HTML", reply_markup: KB, disable_web_page_preview: true }, extra));
+const send = (env, chat, text, kb = KB) => tg(env, "sendMessage", { chat_id: chat, text, parse_mode: "HTML", reply_markup: kb, disable_web_page_preview: true });
 
 async function sendPhoto(env, chat, dataUrl, caption) {
   const m = /^data:([^;]+);base64,(.*)$/.exec(dataUrl || "");
@@ -77,44 +70,51 @@ async function sendPhoto(env, chat, dataUrl, caption) {
 }
 
 // ---------- Firebase ----------
-async function token(env) {
-  if (AUTH.id && Date.now() < AUTH.exp) return AUTH.id;
+async function signIn(ph, pin) {
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FB_KEY}`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: `${env.FB_PHONE}@blokhisob.app`, password: `bh${env.FB_PIN}:${env.FB_PHONE}`, returnSecureToken: true }),
+    body: JSON.stringify({ email: `${ph}@blokhisob.app`, password: `bh${pin}:${ph}`, returnSecureToken: true }),
+  });
+  return r.json();
+}
+async function idToken(L) {
+  const c = TOK[L.uid];
+  if (c && Date.now() < c.exp) return c.id;
+  const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FB_KEY}`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(L.rt),
   });
   const j = await r.json();
-  if (j.error) throw new Error("Firebase кириш: " + j.error.message);
-  AUTH = { id: j.idToken, uid: j.localId, exp: Date.now() + (+j.expiresIn || 3600) * 1000 - 60000 };
-  return AUTH.id;
+  if (j.error) { const e = new Error("AUTH"); e.auth = true; throw e; }
+  TOK[L.uid] = { id: j.id_token, exp: Date.now() + (+j.expires_in || 3600) * 1000 - 60000 };
+  return j.id_token;
 }
-const docUrl = (p) => `https://firestore.googleapis.com/v1/projects/${FB_PID}/databases/(default)/documents/users/${AUTH.uid}/${p}`;
-async function fsGet(env, p) {
-  const t = await token(env);
-  const r = await fetch(docUrl(p), { headers: { Authorization: "Bearer " + t } });
+const docUrl = (L, p) => `https://firestore.googleapis.com/v1/projects/${FB_PID}/databases/(default)/documents/users/${L.uid}/${p}`;
+async function fsGet(L, p) {
+  const t = await idToken(L);
+  const r = await fetch(docUrl(L, p), { headers: { Authorization: "Bearer " + t } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error("Firestore " + r.status);
   const j = await r.json();
   try { return JSON.parse(j.fields.j.stringValue); } catch (e) { return null; }
 }
-async function fsSet(env, p, obj) {
-  const t = await token(env);
-  const r = await fetch(docUrl(p), {
+async function fsSet(L, p, obj) {
+  const t = await idToken(L);
+  const r = await fetch(docUrl(L, p), {
     method: "PATCH", headers: { Authorization: "Bearer " + t, "Content-Type": "application/json" },
     body: JSON.stringify({ fields: { j: { stringValue: JSON.stringify(obj) } } }),
   });
   if (!r.ok) throw new Error("Firestore write " + r.status);
 }
-
-async function loadAll(env, withPhotos) {
-  const ph = env.FB_PHONE;
-  const main = await fsGet(env, `acc/${ph}`);
+async function loadAll(L, withPhotos) {
+  const ph = L.ph;
+  const main = await fsGet(L, `acc/${ph}`);
   if (!main) return null;
   let S = {};
   try { S = JSON.parse(main.core || "{}"); } catch (e) {}
   S.days = {}; S.att = {}; S.trips = {};
   await Promise.all((main.months || []).map(async (mk) => {
-    const d = await fsGet(env, `acc/${ph}/m/${mk}`);
+    const d = await fsGet(L, `acc/${ph}/m/${mk}`);
     if (!d) return;
     let m = {};
     try { m = JSON.parse(d.data || "{}"); } catch (e) {}
@@ -123,11 +123,15 @@ async function loadAll(env, withPhotos) {
   if (withPhotos) {
     S.photos = {};
     await Promise.all((S.chorva || []).filter((c) => !c.sold).map(async (c) => {
-      const p = await fsGet(env, `acc/${ph}/p/c${c.id}`);
+      const p = await fsGet(L, `acc/${ph}/p/c${c.id}`);
       if (p && p.photo) S.photos[c.id] = p.photo;
     }));
   }
   return S;
+}
+// Иловадаги ҳисобот юбориладиган чатлар рўйхати (acc/<тел>/b/cfg)
+async function cfgEdit(L, fn) {
+  try { const p = `acc/${L.ph}/b/cfg`; const c = (await fsGet(L, p)) || { chats: [] }; c.chats = c.chats || []; fn(c); c.upd = Date.now(); await fsSet(L, p, c); } catch (e) { console.log("cfg", e); }
 }
 
 // ---------- Ёрдамчилар ----------
@@ -228,36 +232,64 @@ async function chorva(env, chat, S) {
 }
 
 // ---------- Асосий ----------
+const normPh = (s) => { let d = String(s || "").replace(/\D/g, ""); if (d.length === 9) d = "998" + d; return d.length === 12 && d.startsWith("998") ? d : null; };
+
 async function handle(upd, env) {
   const m = upd.message;
   if (!m || !m.chat || m.chat.type !== "private") return;
   const chat = m.chat.id, text = (m.text || "").trim();
-  const ph = env.FB_PHONE, cfgPath = `acc/${ph}/b/cfg`;
-  const cfg = (await fsGet(env, cfgPath)) || { chats: [], fails: {} };
-  cfg.chats = cfg.chats || []; cfg.fails = cfg.fails || {};
-  const known = cfg.chats.some((c) => String(c.id) === String(chat));
+  const who = [m.chat.first_name, m.chat.last_name].filter(Boolean).join(" ") || (m.chat.username ? "@" + m.chat.username : String(chat));
+  const L = await env.KV.get("c:" + chat, "json");
 
-  if (!known) {
-    if ((cfg.fails[chat] || 0) >= 5) return send(env, chat, "⛔ Кўп марта нотўғри ПИН киритилди. Эгаси иловадан рухсат бериши керак.", { reply_markup: { remove_keyboard: true } });
-    if (/^\d{4}$/.test(text)) {
-      try { await tg(env, "deleteMessage", { chat_id: chat, message_id: m.message_id }); } catch (e) {}
-      if (text === String(env.FB_PIN)) {
-        const who = [m.chat.first_name, m.chat.last_name].filter(Boolean).join(" ") || (m.chat.username ? "@" + m.chat.username : String(chat));
-        cfg.chats.push({ id: chat, who }); delete cfg.fails[chat]; cfg.upd = Date.now();
-        await fsSet(env, cfgPath, cfg);
-        return send(env, chat, `✅ Хуш келибсиз, ${esc(who)}!\nПастдаги менюдан танланг. Кунлик ҳисоботлар ҳам шу ерга келади.`);
-      }
-      cfg.fails[chat] = (cfg.fails[chat] || 0) + 1; await fsSet(env, cfgPath, cfg);
-      return send(env, chat, `❌ ПИН нотўғри (${cfg.fails[chat]}/5).`, { reply_markup: { remove_keyboard: true } });
-    }
-    return send(env, chat, "🔒 <b>Блок ҳисоби</b>\nКириш учун иловадаги 4 хонали ПИН-кодингизни юборинг.", { reply_markup: { remove_keyboard: true } });
-  }
+  if (!L) return login(env, m, chat, text, who);
 
   const cmd = text.toLowerCase();
   const is = (...w) => w.some((x) => cmd.includes(x));
-  if (is("кунлик", "/kunlik")) { const S = await loadAll(env); return send(env, chat, S ? kunlik(S) : "Маълумот топилмади."); }
-  if (is("ойлик", "/oylik")) { const S = await loadAll(env); return send(env, chat, S ? oylik(S) : "Маълумот топилмади."); }
-  if (is("ишчилар", "/ishchilar")) { const S = await loadAll(env); return send(env, chat, S ? ishchilar(S) : "Маълумот топилмади."); }
-  if (is("чорва", "/chorva")) { const S = await loadAll(env, true); return S ? chorva(env, chat, S) : send(env, chat, "Маълумот топилмади."); }
-  return send(env, chat, "Пастдаги менюдан танланг 👇");
+  if (is("/chiqish", "чиқиш")) {
+    await env.KV.delete("c:" + chat);
+    await cfgEdit(L, (c) => { c.chats = c.chats.filter((x) => String(x.id) !== String(chat)); });
+    return send(env, chat, "🚪 Аккаунтдан чиқдингиз. Қайта кириш учун /start юборинг.", NOKB);
+  }
+  try {
+    if (is("кунлик", "/kunlik")) { const S = await loadAll(L); return send(env, chat, S ? kunlik(S) : "Маълумот топилмади."); }
+    if (is("ойлик", "/oylik")) { const S = await loadAll(L); return send(env, chat, S ? oylik(S) : "Маълумот топилмади."); }
+    if (is("ишчилар", "/ishchilar")) { const S = await loadAll(L); return send(env, chat, S ? ishchilar(S) : "Маълумот топилмади."); }
+    if (is("чорва", "/chorva")) { const S = await loadAll(L, true); return S ? chorva(env, chat, S) : send(env, chat, "Маълумот топилмади."); }
+  } catch (e) {
+    if (e.auth) { await env.KV.delete("c:" + chat); return send(env, chat, "🔒 Сессия тугади (ПИН ўзгарган бўлиши мумкин). Қайта кириш учун /start юборинг.", NOKB); }
+    throw e;
+  }
+  return send(env, chat, `👤 ${esc(L.name || "+" + L.ph)}\nПастдаги менюдан танланг 👇`);
+}
+
+async function login(env, m, chat, text, who) {
+  const sk = "s:" + chat;
+  const st = (await env.KV.get(sk, "json")) || {};
+  if (st.block && st.block > Date.now()) return send(env, chat, "⛔ Кўп марта нотўғри ПИН киритилди. 1 соатдан кейин қайта уриниб кўринг.", NOKB);
+  const phIn = m.contact ? m.contact.phone_number : text;
+  if (st.ph && /^\d{4}$/.test(text)) {
+    try { await tg(env, "deleteMessage", { chat_id: chat, message_id: m.message_id }); } catch (e) {}
+    const j = await signIn(st.ph, text);
+    if (j.error) {
+      const f = (st.fails || 0) + 1;
+      if (f >= 5) { await env.KV.put(sk, JSON.stringify({ block: Date.now() + 3600e3 }), { expirationTtl: 3700 }); return send(env, chat, "⛔ ПИН 5 марта нотўғри. 1 соатдан кейин қайта уриниб кўринг.", NOKB); }
+      await env.KV.put(sk, JSON.stringify({ ph: st.ph, fails: f }), { expirationTtl: 3600 });
+      return send(env, chat, `❌ Рақам ёки ПИН нотўғри (${f}/5). ПИН-кодни қайта юборинг ёки бошқа рақам учун /start.`, NOKB);
+    }
+    const L = { ph: st.ph, uid: j.localId, rt: j.refreshToken };
+    TOK[L.uid] = { id: j.idToken, exp: Date.now() + 3500e3 };
+    let name = "";
+    try { const main = await fsGet(L, `acc/${L.ph}`); if (main) { const core = JSON.parse(main.core || "{}"); name = (core.profile && core.profile.name) || ""; } } catch (e) {}
+    L.name = name;
+    await env.KV.put("c:" + chat, JSON.stringify(L));
+    await env.KV.delete(sk);
+    await cfgEdit(L, (c) => { if (!c.chats.some((x) => String(x.id) === String(chat))) c.chats.push({ id: chat, who }); });
+    return send(env, chat, `✅ Кирдингиз${name ? ", " + esc(name) : ""}!\nПастдаги менюдан танланг. Иловадаги кунлик ҳисоботлар ҳам шу ерга келади.`);
+  }
+  const ph = normPh(phIn);
+  if (ph && (m.contact || /^[+\d\s()-]{9,}$/.test(text))) {
+    await env.KV.put(sk, JSON.stringify({ ph, fails: st.fails || 0 }), { expirationTtl: 3600 });
+    return send(env, chat, `📱 +${ph}\nЭнди иловадаги 4 хонали <b>ПИН-кодингизни</b> юборинг.`, NOKB);
+  }
+  return send(env, chat, "🔒 <b>Блок ҳисоби</b>\nКириш учун иловага кирадиган <b>телефон рақамингизни</b> юборинг (масалан 90 123 45 67) ёки пастдаги тугмани босинг.", ASK_PH);
 }
