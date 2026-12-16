@@ -1,0 +1,19 @@
+<resources>
+    <color name="bg_top">#0B2A33</color>
+    <color name="bg_bottom">#11453B</color>
+    <color name="accent">#FFD27A</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">#1E6F5C</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/bg_bottom</item>
+        <item name="android:windowBackground">@drawable/bg_gradient</item>
+    </style>
+    <style name="Label">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">14dp</item>
+        <item name="android:textColor">#B8D4CC</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>
