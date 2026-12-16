@@ -12,7 +12,7 @@ const TOK = {}; // uid -> {id, exp}
 
 export default {
   async fetch(req, env0, ctx) {
-    const env = { BOT_TOKEN: String(env0.BOT_TOKEN || "").trim().replace(/^bot/i, "").replace(/\s+/g, ""), KV: env0.KV };
+    const env = { BOT_TOKEN: String(env0.BOT_TOKEN || env0.BOT_TAKEN || "").trim().replace(/^bot/i, "").replace(/\s+/g, ""), KV: env0.KV };
     const url = new URL(req.url);
     if (req.method !== "POST") {
       if (url.pathname === "/setup") return setup(env, url.origin);
