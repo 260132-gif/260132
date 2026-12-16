@@ -10,7 +10,8 @@ const KB = { keyboard: [[{ text: "📋 Кунлик" }, { text: "📅 Ойлик
 let AUTH = { id: null, uid: null, exp: 0 };
 
 export default {
-  async fetch(req, env, ctx) {
+  async fetch(req, env0, ctx) {
+    const env = clean(env0);
     const url = new URL(req.url);
     if (req.method !== "POST") {
       if (url.pathname === "/setup") return setup(env, url.origin);
@@ -25,6 +26,13 @@ export default {
 };
 
 // ---------- Созлаш ----------
+function clean(e) {
+  let ph = String(e.FB_PHONE || "").replace(/\D/g, "");
+  if (ph.length === 9) ph = "998" + ph;
+  const tok = String(e.BOT_TOKEN || "").trim().replace(/^bot/i, "").replace(/\s+/g, "");
+  const pin = String(e.FB_PIN || "").replace(/\D/g, "");
+  return { BOT_TOKEN: tok, FB_PHONE: ph, FB_PIN: pin };
+}
 async function hookSecret(env) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("blok:" + env.BOT_TOKEN));
   return [...new Uint8Array(h)].slice(0, 24).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -32,6 +40,10 @@ async function hookSecret(env) {
 async function setup(env, origin) {
   const out = [];
   if (!env.BOT_TOKEN || !env.FB_PHONE || !env.FB_PIN) return new Response("BOT_TOKEN, FB_PHONE ва FB_PIN киритилмаган", { status: 500 });
+  const out0 = [];
+  if (!/^\d+:[\w-]{30,}$/.test(env.BOT_TOKEN)) out0.push("⚠️ BOT_TOKEN нотўғри кўринади (" + env.BOT_TOKEN.length + " белги). Масалан: 123456789:AA...");
+  if (env.FB_PHONE.length !== 12) out0.push("⚠️ FB_PHONE нотўғри: " + env.FB_PHONE.length + " та рақам. Масалан: 998901234567");
+  if (env.FB_PIN.length !== 4) out0.push("⚠️ FB_PIN 4 та рақам бўлиши керак");
   try { await token(env); out.push("✅ Firebase'га кирилди"); } catch (e) { out.push("❌ Firebase: " + e.message); }
   const w = await tg(env, "setWebhook", { url: origin + "/hook", secret_token: await hookSecret(env), allowed_updates: ["message"], drop_pending_updates: true });
   out.push((w.ok ? "✅" : "❌") + " Webhook: " + (w.description || ""));
@@ -39,7 +51,7 @@ async function setup(env, origin) {
     { command: "kunlik", description: "📋 Бугунги кунлик" }, { command: "oylik", description: "📅 Шу ой" },
     { command: "ishchilar", description: "👷 Ишчилар давомати" }, { command: "chorva", description: "🐄 Чорва" }] });
   out.push((c.ok ? "✅" : "❌") + " Меню");
-  return new Response(out.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return new Response(out0.concat(out).join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
 // ---------- Telegram ----------
