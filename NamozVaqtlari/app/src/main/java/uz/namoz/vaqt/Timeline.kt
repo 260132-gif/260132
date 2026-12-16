@@ -39,7 +39,7 @@ object Timeline {
             d, settings.lat, settings.lng, settings.zone, settings.method, settings.hanafi
         )
 
-        val days = (-1L..2L).associate { off -> today.plusDays(off) to day(today.plusDays(off)) }
+        val days = (-2L..2L).associate { off -> today.plusDays(off) to day(today.plusDays(off)) }
 
         /** Tun: d-1 kuni quyosh botishidan d kuni bomdodgacha. Tahajjud – oxirgi uchdan biri. */
         fun tahajjudEndingOn(d: LocalDate): Event {
