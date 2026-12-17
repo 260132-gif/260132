@@ -47,6 +47,27 @@ class LockScreenTest {
     }
 
     @Test
+    fun systemSwipeLockIsOffOnlyWithoutPin() {
+        if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ShadowSettings.setCanDrawOverlays(true)
+        val km = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+        km.setIsDeviceSecure(false)
+        val ctl = Robolectric.buildService(LockService::class.java).create().startCommand(0, 1)
+        assertTrue("PIN yo'q — tizim ekrani o'chirilishi kerak", LockService.systemLockOff)
+        // PIN o'rnatildi — keyingi ekran o'chishida tizim ekrani qaytadi
+        km.setIsDeviceSecure(true)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertEquals(false, LockService.systemLockOff)
+        km.setIsDeviceSecure(false)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue(LockService.systemLockOff)
+        ctl.destroy()
+        assertEquals(false, LockService.systemLockOff)
+    }
+
+    @Test
     fun noLockScreenWithoutOverlayPermissionOrWhenDisabled() {
         ShadowSettings.setCanDrawOverlays(false)
         LockService.showLockScreen(app)

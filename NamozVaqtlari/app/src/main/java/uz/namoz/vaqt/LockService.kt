@@ -23,6 +23,7 @@ class LockService : Service() {
                 Intent.ACTION_SCREEN_OFF -> {
                     // Ekran yoqilganda hamma narsa tayyor tursin
                     ScreenTime.warm(context)
+                    syncKeyguard()
                     showLockScreen(context)
                 }
                 // Ekran yoqilishi bilan ob-havo yangilanadi
@@ -49,10 +50,38 @@ class LockService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        syncKeyguard()
         return START_STICKY
     }
 
+    /**
+     * Telefonda PIN/parol/naqsh bo'lmasa, tizimning "surib ochish" ekranini o'chiramiz —
+     * aks holda ekran yoqilganda avval u bir lahza ko'rinib, keyin bizning ekran chiqadi.
+     * PIN o'rnatilsa, tizim ekrani darhol qaytadi (xavfsizlik saqlanadi).
+     */
+    @Suppress("DEPRECATION")
+    private var keyguardLock: android.app.KeyguardManager.KeyguardLock? = null
+
+    @Suppress("DEPRECATION")
+    private fun syncKeyguard() {
+        val km = getSystemService(android.app.KeyguardManager::class.java) ?: return
+        val want = LockOverlay.isWanted(this) && LockOverlay.canDrawOverlays(this) && !km.isDeviceSecure
+        runCatching {
+            if (want && keyguardLock == null) {
+                keyguardLock = km.newKeyguardLock("DailyRoutine").also { it.disableKeyguard() }
+            } else if (!want && keyguardLock != null) {
+                keyguardLock?.reenableKeyguard()
+                keyguardLock = null
+            }
+        }
+        systemLockOff = keyguardLock != null
+    }
+
     override fun onDestroy() {
+        @Suppress("DEPRECATION")
+        runCatching { keyguardLock?.reenableKeyguard() }
+        keyguardLock = null
+        systemLockOff = false
         runCatching { unregisterReceiver(screenReceiver) }
         super.onDestroy()
     }
@@ -60,6 +89,10 @@ class LockService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        /** Tizimning surib ochish ekrani hozir o'chirilganmi (faqat PIN yo'q bo'lsa). */
+        @Volatile var systemLockOff = false
+            private set
+
         fun showLockScreen(ctx: Context) {
             if (!LockOverlay.isWanted(ctx) || !LockOverlay.canDrawOverlays(ctx)) return
             // Qo'ng'iroq paytida (yaqinlik sensori ekranni o'chirganda) ochmaymiz
