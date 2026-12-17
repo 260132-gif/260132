@@ -185,6 +185,23 @@ class LockScreenTest {
             content.draw(c)
             File(out, "lock-slots-full.png").outputStream().use { full.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
+            // Tun, shom va tongda ham yozuvlar o'qilishini ko'rish uchun
+            val t = PrayerCalc.compute(java.time.LocalDate.now(st.zone), st.lat, st.lng, st.zone, st.method, st.hanafi)
+            for ((name, at) in listOf("tun" to t.isha.plusHours(2), "shom" to t.sunset.minusMinutes(15), "tong" to t.sunrise.plusMinutes(20))) {
+                SkyBackground.testNow = at
+                try {
+                    val b = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+                    val r = b.window.decorView
+                    r.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY))
+                    r.layout(0, 0, 1233, 2673)
+                    val bm = Bitmap.createBitmap(1233, 2673, Bitmap.Config.ARGB_8888)
+                    r.draw(Canvas(bm))
+                    File(out, "lock-slots-$name.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                } finally {
+                    SkyBackground.testNow = null
+                }
+            }
+
             // "Sport zal" (2-indeks guruhida) ustiga bosib turish — aynan o'sha reja belgilanadi
             fun findRow(v: View, t: String): View? = when {
                 v is android.widget.TextView && v.text == t -> v
