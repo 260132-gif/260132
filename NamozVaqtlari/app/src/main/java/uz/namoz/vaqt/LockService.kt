@@ -19,13 +19,17 @@ class LockService : Service() {
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_OFF) showLockScreen(context)
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> showLockScreen(context)
+                // Ekran yoqilishi bilan ob-havo yangilanadi
+                Intent.ACTION_SCREEN_ON -> Weather.refreshOnScreenOn(context)
+            }
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(screenReceiver, filter)
     }
@@ -37,7 +41,7 @@ class LockService : Service() {
         } else {
             startForeground(LockNotifier.NOTIF_ID, n)
         }
-        if (!LockOverlay.isWanted(this)) {
+        if (!LockOverlay.serviceWanted(this)) {
             stopSelf()
             return START_NOT_STICKY
         }

@@ -133,6 +133,7 @@ class LockScreenActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (unlocking) restore()
+        Weather.refreshOnScreenOn(this)
         bounceArrow()
         handler.post(ticker)
     }
@@ -203,7 +204,8 @@ class LockScreenActivity : Activity() {
         show(R.id.lWeather, wx != null)
         if (wx != null) {
             val day = wx.days.firstOrNull()
-            text(R.id.lWxPlace, d.settings.placeName.substringBefore(" "))
+            val upd = java.time.Instant.ofEpochMilli(wx.fetchedAt).atZone(d.settings.zone)
+            text(R.id.lWxPlace, "${d.settings.placeName.substringBefore(" ")} · ${Timeline.fmt(upd)}")
             text(R.id.lWxTemp, Weather.deg(wx.now.temp))
             text(R.id.lWxText, Weather.describe(wx.now.code) + (day?.let { " · ${Weather.deg(it.max)} / ${Weather.deg(it.min)}" } ?: ""))
         }

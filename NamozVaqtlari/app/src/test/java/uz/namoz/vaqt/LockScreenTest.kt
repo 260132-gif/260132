@@ -145,6 +145,34 @@ class LockScreenTest {
         File(out, "tasbeh-sdk${Build.VERSION.SDK_INT}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test
+    fun screenOnRefreshesStaleWeatherOnly() {
+        if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        var calls = 0
+        Weather.testFetch = { calls++ }
+        try {
+            // Katta ekran o'chiq bo'lsa ham xizmat ishlaydi va ekran yoqilganini eshitadi
+            Settings.load(app).copy(lockOverlay = false).save(app)
+            LockOverlay.sync(app)
+            val started = shadowOf(app).nextStartedService
+            assertEquals(LockService::class.java.name, started?.component?.className)
+            val svc = Robolectric.buildService(LockService::class.java).create().get()
+            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertEquals(1, calls) // kesh yo'q – yangilanadi
+            val st = Settings.load(app)
+            app.getSharedPreferences("weather", android.content.Context.MODE_PRIVATE).edit()
+                .putString("json", WeatherTest.SAMPLE).putLong("at", System.currentTimeMillis())
+                .putFloat("lat", st.lat.toFloat()).putFloat("lng", st.lng.toFloat()).commit()
+            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            assertEquals(1, calls) // hozirgina yangilangan – qayta so'ralmaydi
+            svc.onDestroy()
+        } finally {
+            Weather.testFetch = null
+        }
+    }
+
     private fun swipe(a: LockScreenActivity, fromY: Float, toY: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         fun ev(action: Int, y: Float, dt: Long) =

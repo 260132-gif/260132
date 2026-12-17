@@ -90,6 +90,34 @@ object Weather {
         }
     }.getOrNull()
 
+    /** Ekran yoqilganda: shu daqiqalar ichida yangilangan bo'lsa, qayta so'ralmaydi. */
+    const val SCREEN_ON_MIN_MS = 5 * 60_000L
+    private val screenOnBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Faqat testlar uchun: tarmoq o'rniga chaqiriladi. */
+    internal var testFetch: ((Settings) -> Unit)? = null
+
+    /**
+     * Telefon ekrani yoqilganda ob-havoni yangilaydi (5 daqiqadan eski bo'lsa).
+     * Natija keshga yoziladi: blokirovka ekrani uni har soniyada o'qiydi, bildirishnoma ham yangilanadi.
+     */
+    fun refreshOnScreenOn(ctx: Context) {
+        val s = Settings.load(ctx)
+        if (!s.lockScreen || cached(ctx, s, SCREEN_ON_MIN_MS) != null) return
+        testFetch?.let { it(s); return }
+        if (!screenOnBusy.compareAndSet(false, true)) return
+        val app = ctx.applicationContext
+        Thread {
+            try {
+                if (fetchBlocking(app, s) != null) {
+                    Handler(Looper.getMainLooper()).post { LockNotifier.refresh(app) }
+                }
+            } finally {
+                screenOnBusy.set(false)
+            }
+        }.start()
+    }
+
     fun fetchAsync(ctx: Context, s: Settings, done: (Forecast?) -> Unit) {
         val app = ctx.applicationContext
         Thread {

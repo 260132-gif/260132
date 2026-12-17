@@ -23,9 +23,15 @@ object LockOverlay {
         ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
 
     /** Xizmatni ishga tushiradi yoki to'xtatadi. Fon holatida Android ruxsat bermasa, jim o'tadi. */
+    /**
+     * Xizmat blokirovka bildirishnomasi yoqilgan bo'lsa ishlaydi (katta ekran o'chiq bo'lsa ham):
+     * ekran yoqilganda ob-havoni yangilaydi. Bildirishnomasi – shu vaqtlar bildirishnomasi, qo'shimcha emas.
+     */
+    fun serviceWanted(ctx: Context): Boolean = Settings.load(ctx).lockScreen
+
     fun sync(ctx: Context) {
         val intent = Intent(ctx, LockService::class.java)
-        if (isWanted(ctx) && LockNotifier.canNotify(ctx)) {
+        if (serviceWanted(ctx) && LockNotifier.canNotify(ctx)) {
             runCatching { ctx.startForegroundService(intent) }
         } else {
             ctx.stopService(intent)
