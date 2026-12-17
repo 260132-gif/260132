@@ -154,10 +154,19 @@ class LockScreenTest {
         val t = PrayerCalc.compute(day, st.lat, st.lng, st.zone, st.method, st.hanafi)
         val cases = listOf(
             "tun" to t.fajr.minusHours(2),
-            "tong" to t.sunrise.minusMinutes(5),
+            "tong" to t.sunrise.plusMinutes(25),
             "kun" to t.dhuhr.plusMinutes(90),
-            "shom" to t.sunset.plusMinutes(5),
+            "shom" to t.sunset.minusMinutes(20),
         )
+        // Quyosh hisobi namoz vaqtlariga mos: chiqish/botishda ufqda, peshinda eng baland (~25° dekabrda)
+        for (z in listOf(t.sunrise, t.sunset)) {
+            val a = Sun.position(z, st.lat, st.lng).altitude
+            assertTrue("ufqda emas: $a", a in -1.6..0.2)
+        }
+        val noon = Sun.position(t.dhuhr, st.lat, st.lng)
+        assertTrue("peshin balandligi: ${noon.altitude}", noon.altitude in 24.0..27.0)
+        assertTrue("peshinda janubda: ${noon.azimuth}", noon.azimuth in 175.0..185.0)
+        assertTrue(Sun.position(t.sunrise, st.lat, st.lng).azimuth < 130)
         val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
         try {
             for ((name, now) in cases) {
