@@ -23,9 +23,40 @@ object ScreenTime {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Bugungi ekran vaqti, millisekundda; ruxsat bo'lmasa null. */
     /** Faqat testlar uchun: tayyor qiymat. */
     internal var testMillis: Long? = null
+
+    @Volatile private var cache: Pair<Long, Long?>? = null // (hisoblangan vaqt, qiymat)
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Tez variant (blokirovka ekrani har soniya chaqiradi): oxirgi hisoblangan qiymatni darhol qaytaradi,
+     * eskirgan bo'lsa (1 daqiqadan ko'p) orqa fonda qayta hisoblaydi. Kun bo'yi hodisalarni
+     * o'qish sekin bo'lishi mumkin — ekran yoqilganda kechikmasligi uchun.
+     */
+    fun todayMillisFast(ctx: Context): Long? {
+        testMillis?.let { return it }
+        if (!hasAccess(ctx)) return null
+        val c = cache
+        if (c == null) return todayMillis(ctx).also { cache = System.currentTimeMillis() to it }
+        if (System.currentTimeMillis() - c.first > 60_000L) warm(ctx)
+        return c.second
+    }
+
+    /** Orqa fonda qayta hisoblash (masalan, ekran o'chganda — yoqilganda tayyor tursin). */
+    fun warm(ctx: Context) {
+        if (testMillis != null || !busy.compareAndSet(false, true)) return
+        val app = ctx.applicationContext
+        Thread {
+            try {
+                if (hasAccess(app)) cache = System.currentTimeMillis() to todayMillis(app)
+            } finally {
+                busy.set(false)
+            }
+        }.start()
+    }
+
+    /** Bugungi ekran vaqti, millisekundda; ruxsat bo'lmasa null. */
 
     fun todayMillis(ctx: Context, now: Long = System.currentTimeMillis()): Long? {
         testMillis?.let { return it }

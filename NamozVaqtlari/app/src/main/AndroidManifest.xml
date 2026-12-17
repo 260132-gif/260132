@@ -36,6 +36,7 @@
             android:name=".LockScreenActivity"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
             android:launchMode="singleInstance"
             android:noHistory="false"
             android:showWhenLocked="true"

@@ -132,9 +132,18 @@ class LockScreenActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (unlocking) restore()
+        // Birinchi kadr darhol yangi vaqt bilan chizilsin (eski soat ko'rinib qolmasin)
+        handler.removeCallbacks(ticker)
+        render()
+        handler.postDelayed(ticker, 1_000)
         Weather.refreshOnScreenOn(this)
         bounceArrow()
-        handler.post(ticker)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent?) {
+        super.onNewIntent(intent)
+        // Ekran o'chganda qayta chaqiriladi: keyingi yoqilishga tayyorlab qo'yamiz
+        render()
     }
 
     override fun onPause() {

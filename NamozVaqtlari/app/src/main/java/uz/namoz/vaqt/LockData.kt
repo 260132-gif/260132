@@ -30,7 +30,7 @@ data class LockData(
                 weather = Weather.cached(ctx, s, 3 * 3600_000L),
                 planDate = day,
                 plans = Plans.items(ctx, day),
-                screenMs = ScreenTime.todayMillis(ctx),
+                screenMs = ScreenTime.todayMillisFast(ctx),
             )
         }
     }

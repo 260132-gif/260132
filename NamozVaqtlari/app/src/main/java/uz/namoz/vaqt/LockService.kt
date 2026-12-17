@@ -20,7 +20,11 @@ class LockService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> showLockScreen(context)
+                Intent.ACTION_SCREEN_OFF -> {
+                    // Ekran yoqilganda hamma narsa tayyor tursin
+                    ScreenTime.warm(context)
+                    showLockScreen(context)
+                }
                 // Ekran yoqilishi bilan ob-havo yangilanadi
                 Intent.ACTION_SCREEN_ON -> Weather.refreshOnScreenOn(context)
             }
