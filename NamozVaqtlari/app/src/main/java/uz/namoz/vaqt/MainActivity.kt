@@ -52,6 +52,27 @@ class MainActivity : Activity() {
 
     private lateinit var placeView: TextView
     private lateinit var clockView: TextView
+    private lateinit var tasbeh: TasbehPanel
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (!tasbeh.isShown) {
+            tasbeh.doubleTap.onTouchEvent(ev)
+            if (tasbeh.isShown) return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (tasbeh.isShown) tasbeh.hide() else @Suppress("DEPRECATION") super.onBackPressed()
+    }
+
+    private fun renderTasbeh() {
+        val n = TasbehStore.count(this)
+        findViewById<TextView>(R.id.tasbehText).text =
+            if (n == 0) "Ekranning istalgan joyiga ikki marta bosing — tasbeh ochiladi (blokirovka ekranida ham)."
+            else "Hozirgi sanoq: $n · ${TasbehStore.dhikr(n)}. Ikki marta bosib davom ettiring."
+    }
     private var lastMinute = -1L
     private lateinit var dateView: TextView
     private lateinit var nextTitle: TextView
@@ -86,6 +107,8 @@ class MainActivity : Activity() {
         window.setBackgroundDrawable(GlassBackground())
         EdgeToEdge.apply(this, findViewById(R.id.root))
         clockView = findViewById(R.id.clock)
+        tasbeh = TasbehPanel(this).also { it.onHide = { renderTasbeh() } }
+        findViewById<Button>(R.id.tasbehOpen).setOnClickListener { tasbeh.show() }
 
         placeView = findViewById(R.id.place)
         dateView = findViewById(R.id.date)
@@ -150,6 +173,7 @@ class MainActivity : Activity() {
         renderScreenTime()
         renderPlansStatus()
         renderLockChecks()
+        renderTasbeh()
     }
 
     override fun onPause() {

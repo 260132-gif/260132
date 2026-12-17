@@ -100,6 +100,42 @@ class LockScreenTest {
         assertEquals(true, a.isFinishing)
     }
 
+    @Test
+    fun doubleTapOpensTasbehAndCountContinues() {
+        TasbehStore.set(app, 31)
+        val a = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+        val t = android.os.SystemClock.uptimeMillis()
+        fun tap(at: Long) {
+            a.dispatchTouchEvent(android.view.MotionEvent.obtain(at, at, android.view.MotionEvent.ACTION_DOWN, 500f, 900f, 0))
+            a.dispatchTouchEvent(android.view.MotionEvent.obtain(at, at + 40, android.view.MotionEvent.ACTION_UP, 500f, 900f, 0))
+        }
+        tap(t)
+        tap(t + 150)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        val ring = a.findViewById<TasbehRing>(R.id.tRing)
+        val panel = ring.rootView.findViewById<View>(R.id.tRing).parent as View
+        assertEquals(View.VISIBLE, panel.visibility)
+        assertEquals(31, ring.value)
+        panel.performClick()
+        panel.performClick()
+        assertEquals(33, TasbehStore.count(app))
+        assertEquals("Subhanalloh", a.findViewById<android.widget.TextView>(R.id.tName).text.toString())
+        panel.performClick()
+        assertEquals("Alhamdulillah", a.findViewById<android.widget.TextView>(R.id.tName).text.toString())
+        // Yopib qayta ochilsa sanoq davom etadi
+        a.findViewById<View>(R.id.tClose).performClick()
+        assertEquals(View.GONE, panel.visibility)
+        assertEquals(34, TasbehStore.count(app))
+        val bmp = Bitmap.createBitmap(1233, 2673, Bitmap.Config.ARGB_8888)
+        panel.visibility = View.VISIBLE
+        val root = a.window.decorView
+        root.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, 1233, 2673)
+        root.draw(Canvas(bmp))
+        val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
+        File(out, "tasbeh-sdk${Build.VERSION.SDK_INT}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
     private fun swipe(a: LockScreenActivity, fromY: Float, toY: Float) {
         val t = android.os.SystemClock.uptimeMillis()
         fun ev(action: Int, y: Float, dt: Long) =

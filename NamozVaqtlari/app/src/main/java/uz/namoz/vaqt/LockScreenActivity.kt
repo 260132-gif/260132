@@ -44,6 +44,14 @@ class LockScreenActivity : Activity() {
         setContentView(R.layout.activity_lock)
         findViewById<View>(R.id.lockRoot).background = GlassBackground()
         EdgeToEdge.apply(this, findViewById(R.id.lockRoot))
+        tasbeh = TasbehPanel(this)
+    }
+
+    private lateinit var tasbeh: TasbehPanel
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (tasbeh.isShown) tasbeh.hide() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     // ---- Yuqoriga surib ochish ----
@@ -68,6 +76,10 @@ class LockScreenActivity : Activity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // Tasbeh ochiq bo'lsa – bosishlar sanoqqa ketadi
+        if (tasbeh.isShown) return super.dispatchTouchEvent(ev)
+        if (!dragging) tasbeh.doubleTap.onTouchEvent(ev)
+        if (tasbeh.isShown) return true
         val scroll = findViewById<View>(R.id.lScroll)
         val hint = findViewById<View>(R.id.swipeHint)
         val content = findViewById<View>(R.id.lockRoot)
