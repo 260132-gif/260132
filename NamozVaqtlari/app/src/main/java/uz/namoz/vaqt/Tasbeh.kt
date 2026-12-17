@@ -232,18 +232,6 @@ class TasbehPanel(private val activity: Activity) {
         activity.addContentView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.setOnClickListener { add() }
         root.findViewById<View>(R.id.tClose).setOnClickListener { hide() }
-        // Tasodifan o'chib ketmasligi uchun: bosib turilganda nolga tushadi
-        root.findViewById<View>(R.id.tReset).apply {
-            setOnClickListener {
-                Toast.makeText(activity, "Nolga tushirish uchun bosib turing", Toast.LENGTH_SHORT).show()
-            }
-            setOnLongClickListener {
-                TasbehStore.reset(activity)
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                update()
-                true
-            }
-        }
         root.setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION")
             v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)

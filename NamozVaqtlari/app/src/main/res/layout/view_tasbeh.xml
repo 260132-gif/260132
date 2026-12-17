@@ -83,24 +83,4 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:paddingHorizontal="20dp"
-        android:text="Sanash uchun ekranning istalgan joyiga bosing.\nZikrni tahrirlash uchun nomini bosib turing."
-        android:textColor="#C9D2E8"
-        android:textSize="14sp" />
-
-    <Button
-        android:id="@+id/tReset"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="20dp"
-        android:background="@drawable/button_outline"
-        android:paddingHorizontal="24dp"
-        android:text="0 dan boshlash"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF" />
 </LinearLayout>
