@@ -87,12 +87,15 @@
 
                     <TextView
                         android:id="@+id/lNextLeft"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:autoSizeMaxTextSize="32sp"
+                        android:autoSizeMinTextSize="16sp"
+                        android:autoSizeTextType="uniform"
                         android:fontFamily="sans-serif-black"
+                        android:gravity="center_vertical"
                         android:maxLines="1"
-                        android:textColor="#FFFFFF"
-                        android:textSize="32sp" />
+                        android:textColor="#FFFFFF" />
 
                     <TextView
                         android:id="@+id/lNextTime"

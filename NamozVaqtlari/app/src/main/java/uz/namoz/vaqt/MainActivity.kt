@@ -39,13 +39,20 @@ class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() {
-            render()
-            handler.postDelayed(this, 30_000)
+            // Soat har daqiqada yangilanadi
+            val minute = System.currentTimeMillis() / 60_000
+            if (minute != lastMinute) {
+                lastMinute = minute
+                render()
+            }
+            handler.postDelayed(this, 1_000)
         }
     }
     private var initializing = true
 
     private lateinit var placeView: TextView
+    private lateinit var clockView: TextView
+    private var lastMinute = -1L
     private lateinit var dateView: TextView
     private lateinit var nextTitle: TextView
     private lateinit var nextTime: TextView
@@ -76,12 +83,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        val root = findViewById<View>(R.id.root)
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION")
-            v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
-            insets
-        }
+        window.setBackgroundDrawable(GlassBackground())
+        EdgeToEdge.apply(this, findViewById(R.id.root))
+        clockView = findViewById(R.id.clock)
 
         placeView = findViewById(R.id.place)
         dateView = findViewById(R.id.date)
@@ -272,7 +276,7 @@ class MainActivity : Activity() {
                 textSize = 16f
                 minHeight = (44 * dp).toInt()
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setTextColor(if (it.done) 0xFF8FB3A9.toInt() else 0xFFFFFFFF.toInt())
+                setTextColor(if (it.done) 0xFFBAC4E2.toInt() else 0xFFFFFFFF.toInt())
                 if (it.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
                 setOnClickListener {
                     Plans.toggle(this@MainActivity, day, i)
@@ -328,7 +332,7 @@ class MainActivity : Activity() {
         row.addView(TextView(this).apply {
             text = label
             textSize = 14f
-            setTextColor(0xFFE6F2EE.toInt())
+            setTextColor(0xFFE6EBF7.toInt())
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         if (ok != true) {
@@ -366,13 +370,13 @@ class MainActivity : Activity() {
     private fun renderScreenTime() {
         val ms = ScreenTime.todayMillis(this)
         if (ms == null) {
-            screenText.text = "Ekran vaqtini ko'rsatish uchun \"Foydalanish tarixi\" ruxsatini bering: ro'yxatdan \"Namoz Vaqtlari\"ni toping va yoqing."
+            screenText.text = "Ekran vaqtini ko'rsatish uchun \"Foydalanish tarixi\" ruxsatini bering: ro'yxatdan \"Daily Routine\"ni toping va yoqing."
             screenButton.visibility = View.VISIBLE
         } else {
             val over = settings.screenLimitMin > 0 && ms > settings.screenLimitMin * 60_000L
             screenText.text = "Bugun: ${ScreenTime.withLimit(ms, settings.screenLimitMin)}" +
                 if (over) "\n⚠ Cheklovdan oshdi — blokirovka ekranida qizil bo'lib chiqadi" else ""
-            screenText.setTextColor(if (over) 0xFFFF6B5E.toInt() else 0xFFE6F2EE.toInt())
+            screenText.setTextColor(if (over) 0xFFFF6B5E.toInt() else 0xFFE6EBF7.toInt())
             screenButton.visibility = View.GONE
         }
     }
@@ -437,7 +441,7 @@ class MainActivity : Activity() {
                 text = "$name\n${Weather.icon(d.code)}\n${Weather.deg(d.max)} / ${Weather.deg(d.min)}$rain"
                 gravity = Gravity.CENTER
                 textSize = 12f
-                setTextColor(0xFFE6F2EE.toInt())
+                setTextColor(0xFFE6EBF7.toInt())
                 setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
@@ -451,10 +455,13 @@ class MainActivity : Activity() {
         val now = ZonedDateTime.now(settings.zone)
         val s = Timeline.build(settings, now)
 
-        placeView.text = if (settings.region.isEmpty()) "📍 ${s.place}" else "📍 ${s.place}\n${settings.region}"
-        dateView.text = formatDate(now)
+        clockView.text = Timeline.fmt(now)
+        val (greg, hijri) = formatDate(now)
+        dateView.text = greg
+        placeView.text = listOfNotNull(hijri, s.place).joinToString(" · ") +
+            if (settings.region.isNotEmpty()) "\n${settings.region}" else ""
 
-        nextTitle.text = "Keyingi: ${s.next.kind.title}"
+        nextTitle.text = "Keyingi · ${s.next.kind.title}"
         nextTime.text = Timeline.fmt(s.next.time)
         nextLeft.text = "${Timeline.remaining(now, s.next.time)} qoldi"
 
@@ -487,14 +494,14 @@ class MainActivity : Activity() {
         val name = TextView(this).apply {
             text = e.kind.title
             textSize = 17f
-            setTextColor(0xFFFFFFFF.toInt())
+            setTextColor(if (isNext) 0xFF1A2440.toInt() else 0xFFFFFFFF.toInt())
             if (isNext) setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val time = TextView(this).apply {
             text = if (e.end != null) "${Timeline.fmt(e.time)} – ${Timeline.fmt(e.end)}" else Timeline.fmt(e.time)
             textSize = 18f
-            setTextColor(if (isNext) 0xFFFFD27A.toInt() else 0xFFE6F2EE.toInt())
+            setTextColor(if (isNext) 0xFF1A2440.toInt() else 0xFFE6EBF7.toInt())
             setTypeface(Typeface.MONOSPACE, if (isNext) Typeface.BOLD else Typeface.NORMAL)
         }
         line.addView(icon)
@@ -513,13 +520,14 @@ class MainActivity : Activity() {
         Kind.ISHA -> "🌙"
     }
 
-    private fun formatDate(now: ZonedDateTime): String {
-        val greg = "${WEEKDAYS[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${MONTHS[now.monthValue - 1].lowercase(Locale.ROOT)} ${now.year}"
+    /** Milodiy sana va hijriy sana (alohida). */
+    private fun formatDate(now: ZonedDateTime): Pair<String, String?> {
+        val greg = "${WEEKDAYS[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${MONTHS[now.monthValue - 1].lowercase(Locale.ROOT)}"
         val hijri = runCatching {
             val h = HijrahDate.from(now.toLocalDate())
-            "${h.get(ChronoField.DAY_OF_MONTH)} ${HIJRI[h.get(ChronoField.MONTH_OF_YEAR) - 1]} ${h.get(ChronoField.YEAR)} h."
+            "${h.get(ChronoField.DAY_OF_MONTH)} ${HIJRI[h.get(ChronoField.MONTH_OF_YEAR) - 1]} ${h.get(ChronoField.YEAR)}"
         }.getOrNull()
-        return if (hijri != null) "$greg\n$hijri" else greg
+        return greg to hijri
     }
 
     // ---- Joylashuv ----

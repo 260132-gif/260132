@@ -43,11 +43,7 @@ class LockScreenActivity : Activity() {
         }
         setContentView(R.layout.activity_lock)
         findViewById<View>(R.id.lockRoot).background = GlassBackground()
-        findViewById<View>(R.id.lockRoot).setOnApplyWindowInsetsListener { v, insets ->
-            @Suppress("DEPRECATION")
-            v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
-            insets
-        }
+        EdgeToEdge.apply(this, findViewById(R.id.lockRoot))
     }
 
     // ---- Yuqoriga surib ochish ----

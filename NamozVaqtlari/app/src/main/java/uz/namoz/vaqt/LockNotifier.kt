@@ -91,7 +91,7 @@ object LockNotifier {
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setVisibility(Notification.VISIBILITY_PUBLIC)
-        .setColor(0xFF1E6F5C.toInt())
+        .setColor(0xFF3B5BDB.toInt())
         .setContentIntent(openApp(ctx))
 
     private fun buildTimes(ctx: Context, d: LockData): Notification {
