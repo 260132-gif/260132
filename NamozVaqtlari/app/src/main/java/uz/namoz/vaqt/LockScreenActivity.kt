@@ -224,13 +224,16 @@ class LockScreenActivity : Activity() {
         show(R.id.lPlansBox, d.plans.isNotEmpty())
         text(R.id.lPlansTitle, "${d.plansDone}/${d.plans.size} bajarildi")
         // Faqat o'zgarganda qayta chiziladi (aks holda bosib turish har soniyada uzilib qoladi)
-        val sig = "${d.planDate}|" + d.plans.joinToString("|") { "${it.done}${it.text}" }
+        val (slot, slotEnd) = Slots.current(s, now, d.planDate)
+        val sig = "${d.planDate}|$slot|" + d.plans.joinToString("|") { "${it.done}${it.slot}${it.text}" }
         if (sig != plansSig) {
             plansSig = sig
-            val box = findViewById<LinearLayout>(R.id.lPlans)
-            box.removeAllViews()
-            d.plans.forEachIndexed { i, item -> box.addView(planRow(d.planDate, i, item)) }
+            buildPlans(d, slot)
         }
+        slotLeft?.text = slotEnd?.let {
+            val m = (java.time.Duration.between(now, it).seconds.coerceAtLeast(0) + 59) / 60
+            "${Slots.END_NAMES[slot]}gacha " + if (m >= 60) "${m / 60} s ${m % 60} daq" else "$m daq"
+        } ?: ""
 
         // Ekran vaqti: cheklovdan oshsa qizil
         val screen = findViewById<TextView>(R.id.lScreen)
@@ -284,12 +287,65 @@ class LockScreenActivity : Activity() {
         }
     }
 
+    private var slotLeft: TextView? = null
+
+    /** Rejalar namoz oraliqlari bo'yicha: hozirgisi sariq ramkada, o'tganlari xira. */
+    private fun buildPlans(d: LockData, cur: Int) {
+        val box = findViewById<LinearLayout>(R.id.lPlans)
+        box.removeAllViews()
+        slotLeft = null
+        val dp = resources.displayMetrics.density
+        val indexed = d.plans.withIndex().toList()
+        // Oraliq belgilanmagan rejalar (eski usul) — oddiy ro'yxat
+        indexed.filter { it.value.slot !in 0..4 }.forEach { box.addView(planRow(d.planDate, it.index, it.value)) }
+        for (slot in 0..4) {
+            val list = indexed.filter { it.value.slot == slot }
+            if (list.isEmpty()) continue
+            val done = list.count { it.value.done }
+            val past = slot < cur
+            if (slot == cur) {
+                val frame = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundResource(R.drawable.plan_now)
+                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (2 * dp).toInt())
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * dp).toInt() }
+                }
+                val left = sectionHeader(frame, "● Hozir: ${Slots.NAMES[slot]}", "", 0xFFFFD77A.toInt())
+                slotLeft = left
+                list.forEach { frame.addView(planRow(d.planDate, it.index, it.value)) }
+                box.addView(frame)
+            } else {
+                val wrap = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    alpha = if (past) 0.6f else 1f
+                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * dp).toInt() }
+                }
+                sectionHeader(wrap, Slots.NAMES[slot], if (done == list.size) "✓ $done/${list.size}" else "$done/${list.size}", 0xFFAEB8D6.toInt())
+                // O'tgan va to'liq bajarilgan oraliq — faqat sarlavha
+                if (!(past && done == list.size)) list.forEach { wrap.addView(planRow(d.planDate, it.index, it.value)) }
+                box.addView(wrap)
+            }
+        }
+    }
+
+    /** Oraliq sarlavhasi; o'ng tomondagi matn maydonini qaytaradi. */
+    private fun sectionHeader(parent: LinearLayout, title: String, right: String, color: Int): TextView {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(TextView(this).apply {
+            text = title; textSize = 12.5f; setTextColor(color); typeface = Fonts.medium(context)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val r = TextView(this).apply { text = right; textSize = 12f; setTextColor(color) }
+        row.addView(r)
+        parent.addView(row)
+        return r
+    }
+
     private fun planRow(date: java.time.LocalDate, index: Int, item: Plans.Item): View {
         val dp = resources.displayMetrics.density
         return TextView(this).apply {
             text = item.text
-            textSize = 15f
-            minHeight = (44 * dp).toInt()
+            textSize = 14.5f
+            minHeight = (38 * dp).toInt()
             gravity = Gravity.CENTER_VERTICAL
             compoundDrawablePadding = (10 * dp).toInt()
             setCompoundDrawablesRelativeWithIntrinsicBounds(

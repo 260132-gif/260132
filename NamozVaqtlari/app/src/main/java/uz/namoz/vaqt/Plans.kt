@@ -16,7 +16,8 @@ object Plans {
     private const val DAY_START_HOUR = 4L
     private const val KEEP_DAYS = 30L
 
-    data class Item(val text: String, val done: Boolean)
+    /** [slot] — namoz oralig'i (0..4, [Slots]); -1 — vaqt belgilanmagan. */
+    data class Item(val text: String, val done: Boolean, val slot: Int = -1)
 
     data class Progress(val done: Int, val total: Int) {
         val percent: Int get() = if (total == 0) 0 else Math.round(done * 100f / total)
@@ -34,7 +35,14 @@ object Plans {
     fun items(ctx: Context, date: LocalDate): List<Item> {
         migrate(ctx)
         val raw = prefs(ctx).getString(key(date), "") ?: ""
-        return raw.lines().filter { it.length > 2 }.map { Item(it.substring(2), it[0] == '1') }
+        return raw.lines().filter { it.length > 2 }.map { line ->
+            // Yangi format: "0@2 matn" (2 — oraliq); eski: "0 matn"
+            if (line.length > 4 && line[1] == '@' && line[3] == ' ') {
+                Item(line.substring(4), line[0] == '1', line[2].digitToIntOrNull()?.takeIf { it in 0..4 } ?: -1)
+            } else {
+                Item(line.substring(2), line[0] == '1')
+            }
+        }
     }
 
     fun progress(ctx: Context, date: LocalDate): Progress {
@@ -52,6 +60,9 @@ object Plans {
         write(ctx, date, list)
     }
 
+    /** Tayyor ro'yxatni saqlash (oraliqlari bilan). */
+    fun saveItems(ctx: Context, date: LocalDate, list: List<Item>) = write(ctx, date, list)
+
     fun toggle(ctx: Context, date: LocalDate, index: Int) {
         val list = items(ctx, date).toMutableList()
         if (index !in list.indices) return
@@ -68,7 +79,9 @@ object Plans {
     private fun write(ctx: Context, date: LocalDate, list: List<Item>) {
         val ed = prefs(ctx).edit()
         if (list.isEmpty()) ed.remove(key(date))
-        else ed.putString(key(date), list.joinToString("\n") { (if (it.done) "1 " else "0 ") + it.text.replace('\n', ' ') })
+        else ed.putString(key(date), list.joinToString("\n") {
+            (if (it.done) "1" else "0") + (if (it.slot in 0..4) "@${it.slot}" else "") + " " + it.text.replace('\n', ' ')
+        })
         // Eski kunlarni tozalash
         val oldest = LocalDate.now().minusDays(KEEP_DAYS)
         for (k in prefs(ctx).all.keys) {
@@ -83,5 +96,25 @@ object Plans {
         val old = p.getString("text", null) ?: return
         p.edit().remove("text").commit()
         if (old.isNotBlank()) write(ctx, tomorrow(), parse(old).map { Item(it, false) })
+    }
+}
+
+/** Kunning namoz vaqtlari bo'yicha 5 oralig'i. */
+object Slots {
+    val NAMES = listOf("Bomdod – Peshin", "Peshin – Asr", "Asr – Shom", "Shom – Xufton", "Xuftondan keyin")
+    /** Oraliq tugaydigan namoz ("...gacha"). */
+    private val END_KIND = listOf(Kind.DHUHR, Kind.ASR, Kind.MAGHRIB, Kind.ISHA)
+    val END_NAMES = listOf("Peshin", "Asr", "Shom", "Xufton")
+
+    /** Hozirgi oraliq va uning tugash vaqti (oxirgisida null). */
+    fun current(s: Schedule, now: ZonedDateTime, planDate: LocalDate): Pair<Int, ZonedDateTime?> {
+        // Yarim tundan keyin (soat 4 gacha) hali kechagi kun — "Xuftondan keyin"
+        if (now.toLocalDate() != planDate) return 4 to null
+        val ends = END_KIND.map { k -> s.rows.firstOrNull { it.kind == k }?.time }
+        for (i in ends.indices) {
+            val e = ends[i] ?: continue
+            if (now.isBefore(e)) return i to e
+        }
+        return 4 to null
     }
 }

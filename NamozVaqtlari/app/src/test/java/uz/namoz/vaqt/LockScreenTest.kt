@@ -147,6 +147,60 @@ class LockScreenTest {
 
     @Test
     @Config(sdk = [34])
+    fun plansGroupedByPrayerIntervals() {
+        val day = Plans.today()
+        Plans.saveItems(app, day, listOf(
+            Plans.Item("Qur'on o'qish", true, 0),
+            Plans.Item("Nonushta tayyorlash", true, 0),
+            Plans.Item("Dars tayyorlash", false, 1),
+            Plans.Item("Onamga qo'ng'iroq qilish", false, 1),
+            Plans.Item("Sport zal", false, 2),
+            Plans.Item("Kitob o'qish", false, 3),
+            Plans.Item("Ertangi rejani yozish", false, 4),
+        ))
+        // Saqlash formati: oraliq qaytib o'qiladi
+        assertEquals(listOf(0, 0, 1, 1, 2, 3, 4), Plans.items(app, day).map { it.slot })
+        ScreenTime.testMillis = 3 * 3600_000L + 12 * 60_000L
+        val st = Settings.load(app)
+        app.getSharedPreferences("weather", android.content.Context.MODE_PRIVATE).edit()
+            .putString("json", WeatherTest.SAMPLE).putLong("at", System.currentTimeMillis())
+            .putFloat("lat", st.lat.toFloat()).putFloat("lng", st.lng.toFloat()).commit()
+        try {
+            val a = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+            val box = a.findViewById<android.widget.LinearLayout>(R.id.lPlans)
+            assertEquals("5 ta oraliq bo'lishi kerak", 5, box.childCount)
+            val root = a.window.decorView
+            root.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY))
+            root.layout(0, 0, 1233, 2673)
+            val bmp = Bitmap.createBitmap(1233, 2673, Bitmap.Config.ARGB_8888)
+            root.draw(Canvas(bmp))
+            val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
+            File(out, "lock-slots.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            // Butun aylantiriladigan qism (pastga surilganda ko'rinadigani ham)
+            val scroll = a.findViewById<View>(R.id.lScroll) as android.widget.ScrollView
+            val content = scroll.getChildAt(0)
+            val full = Bitmap.createBitmap(1233, content.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            val c = Canvas(full)
+            a.findViewById<View>(R.id.lockRoot).background.draw(c)
+            content.draw(c)
+            File(out, "lock-slots-full.png").outputStream().use { full.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+            // "Sport zal" (2-indeks guruhida) ustiga bosib turish — aynan o'sha reja belgilanadi
+            fun findRow(v: View, t: String): View? = when {
+                v is android.widget.TextView && v.text == t -> v
+                v is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findRow(v.getChildAt(it), t) }
+                else -> null
+            }
+            findRow(box, "Sport zal")!!.performLongClick()
+            assertEquals(true, Plans.items(app, day)[4].done)
+            assertEquals(2, Plans.items(app, day)[4].slot)
+        } finally {
+            ScreenTime.testMillis = null
+        }
+    }
+
+    @Test
+    @Config(sdk = [34])
     fun dynamicSkyFollowsPrayerTimes() {
         val st = Settings.load(app)
         assertEquals(Themes.SKY, st.theme)
