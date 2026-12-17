@@ -42,6 +42,7 @@ class LockScreenActivity : Activity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
         setContentView(R.layout.activity_lock)
+        findViewById<View>(R.id.lockRoot).background = GlassBackground()
         findViewById<View>(R.id.lockRoot).setOnApplyWindowInsetsListener { v, insets ->
             @Suppress("DEPRECATION")
             v.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
@@ -161,35 +162,47 @@ class LockScreenActivity : Activity() {
         val s = d.schedule
 
         text(R.id.lClock, Timeline.fmt(now))
+        text(R.id.lDate, "${WEEKDAYS[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${MONTHS[now.monthValue - 1]}")
         val hijri = runCatching {
             val h = HijrahDate.from(now.toLocalDate())
-            " · ${h.get(ChronoField.DAY_OF_MONTH)} ${HIJRI[h.get(ChronoField.MONTH_OF_YEAR) - 1]}"
+            "${h.get(ChronoField.DAY_OF_MONTH)} ${HIJRI[h.get(ChronoField.MONTH_OF_YEAR) - 1]} ${h.get(ChronoField.YEAR)} · "
         }.getOrDefault("")
-        text(R.id.lDate, "${WEEKDAYS[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${MONTHS[now.monthValue - 1]}$hijri")
-        text(R.id.lPlace, "📍 ${s.place}")
+        text(R.id.lPlace, hijri + s.place)
 
-        text(R.id.lNextName, s.next.kind.title)
-        text(R.id.lNextTime, Timeline.fmt(s.next.time))
-        val sec = java.time.Duration.between(now, s.next.time).seconds.coerceAtLeast(0)
-        text(R.id.lNextLeft, "%d:%02d:%02d qoldi".format(sec / 3600, sec % 3600 / 60, sec % 60))
+        // Namoz chiplari (tahajjud alohida kartada)
+        val chipsSig = s.rows.joinToString("|") { "${it.kind}${Timeline.fmt(it.time)}" } + "|" + s.next.kind
+        if (chipsSig != this.chipsSig) {
+            this.chipsSig = chipsSig
+            val chips = findViewById<LinearLayout>(R.id.lChips)
+            chips.removeAllViews()
+            s.rows.filter { it.kind != Kind.TAHAJJUD }.forEachIndexed { i, e -> chips.addView(chip(e, e == s.next, i > 0)) }
+        }
 
-        val rows = findViewById<LinearLayout>(R.id.lRows)
-        rows.removeAllViews()
-        for (e in s.rows) rows.addView(row(e, e == s.next))
+        // Keyingi vaqtgacha qolgan
+        val left = java.time.Duration.between(now, s.next.time).seconds.coerceAtLeast(0)
+        text(R.id.lNextName, "${s.next.kind.title.substringBefore(" ·")}gacha")
+        val mins = (left + 59) / 60
+        text(R.id.lNextLeft, if (mins >= 60) "${mins / 60} s ${mins % 60} daq" else "$mins daq")
+        val tah = s.rows.firstOrNull { it.kind == Kind.TAHAJJUD }
+        text(
+            R.id.lNextTime,
+            if (s.next.kind == Kind.TAHAJJUD || tah == null) "Soat ${Timeline.fmt(s.next.time)} da"
+            else "Tahajjud ${Timeline.fmt(tah.time)}",
+        )
 
+        // Ob-havo
         val wx = d.weather
         show(R.id.lWeather, wx != null)
         if (wx != null) {
             val day = wx.days.firstOrNull()
-            text(
-                R.id.lWeather,
-                "${Weather.icon(wx.now.code)}  ${Weather.short(wx)}" +
-                    (day?.let { "   ${Weather.deg(it.min)} … ${Weather.deg(it.max)}" } ?: ""),
-            )
+            text(R.id.lWxPlace, d.settings.placeName.substringBefore(" "))
+            text(R.id.lWxTemp, Weather.deg(wx.now.temp))
+            text(R.id.lWxText, Weather.describe(wx.now.code) + (day?.let { " · ${Weather.deg(it.max)} / ${Weather.deg(it.min)}" } ?: ""))
         }
 
+        // Bugungi rejalar
         show(R.id.lPlansBox, d.plans.isNotEmpty())
-        text(R.id.lPlansTitle, "📝 Bugungi rejalar · ${d.plansDone}/${d.plans.size}")
+        text(R.id.lPlansTitle, "${d.plansDone}/${d.plans.size} bajarildi")
         // Faqat o'zgarganda qayta chiziladi (aks holda bosib turish har soniyada uzilib qoladi)
         val sig = "${d.planDate}|" + d.plans.joinToString("|") { "${it.done}${it.text}" }
         if (sig != plansSig) {
@@ -199,33 +212,69 @@ class LockScreenActivity : Activity() {
             d.plans.forEachIndexed { i, item -> box.addView(planRow(d.planDate, i, item)) }
         }
 
+        // Ekran vaqti: cheklovdan oshsa qizil
         val screen = findViewById<TextView>(R.id.lScreen)
         show(R.id.lScreen, d.screenMs != null)
         d.screenMs?.let {
             if (d.screenOver) {
-                screen.text = "⚠ Ekran vaqti: ${ScreenTime.withLimit(it, d.settings.screenLimitMin)} — cheklovdan oshdi"
+                screen.text = "⚠ Ekran vaqti cheklovdan oshdi: ${ScreenTime.short(it)} / ${ScreenTime.short(d.screenLimitMs)}"
                 screen.setBackgroundResource(R.drawable.screen_over)
                 screen.setTextColor(0xFFFFFFFF.toInt())
                 screen.setTypeface(null, Typeface.BOLD)
             } else {
-                screen.text = "📱 Ekran vaqti: ${ScreenTime.withLimit(it, d.settings.screenLimitMin)}"
+                screen.text = "Ekran vaqti: ${ScreenTime.withLimit(it, d.settings.screenLimitMin)}"
                 screen.background = null
-                screen.setTextColor(0xFFB8D4CC.toInt())
+                screen.setTextColor(0xFFE6EBF7.toInt())
                 screen.setTypeface(null, Typeface.NORMAL)
             }
         }
     }
 
     private var plansSig = ""
+    private var chipsSig = ""
+
+    private fun chip(e: Event, isNext: Boolean, gap: Boolean): View {
+        val dp = resources.displayMetrics.density
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(0, (8 * dp).toInt(), 0, (8 * dp).toInt())
+            setBackgroundResource(if (isNext) R.drawable.glass_chip_on else R.drawable.glass_chip)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (gap) marginStart = (6 * dp).toInt()
+            }
+            val dark = 0xFF1A2440.toInt()
+            addView(TextView(context).apply {
+                text = CHIP_NAMES[e.kind] ?: e.kind.title
+                gravity = Gravity.CENTER
+                textSize = 11f
+                maxLines = 1
+                setTextColor(if (isNext) dark else 0xFFDFE6F5.toInt())
+                if (isNext) setTypeface(typeface, Typeface.BOLD)
+            })
+            addView(TextView(context).apply {
+                text = Timeline.fmt(e.time)
+                gravity = Gravity.CENTER
+                textSize = 14f
+                maxLines = 1
+                setTextColor(if (isNext) dark else 0xFFFFFFFF.toInt())
+                typeface = Typeface.create(if (isNext) "sans-serif-black" else "sans-serif-medium", Typeface.NORMAL)
+            })
+        }
+    }
 
     private fun planRow(date: java.time.LocalDate, index: Int, item: Plans.Item): View {
         val dp = resources.displayMetrics.density
         return TextView(this).apply {
-            text = (if (item.done) "✓  " else "○  ") + item.text
-            textSize = 16f
+            text = item.text
+            textSize = 15f
             minHeight = (44 * dp).toInt()
             gravity = Gravity.CENTER_VERTICAL
-            setTextColor(if (item.done) 0xFF8FB3A9.toInt() else 0xFFFFFFFF.toInt())
+            compoundDrawablePadding = (10 * dp).toInt()
+            setCompoundDrawablesRelativeWithIntrinsicBounds(
+                if (item.done) R.drawable.ic_check_on else R.drawable.ic_check_off, 0, 0, 0,
+            )
+            setTextColor(if (item.done) 0xFFC9D2E8.toInt() else 0xFFFFFFFF.toInt())
             paintFlags = if (item.done) paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
             else paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
             isLongClickable = true
@@ -239,32 +288,6 @@ class LockScreenActivity : Activity() {
         }
     }
 
-    private fun row(e: Event, isNext: Boolean): View {
-        val dp = resources.displayMetrics.density
-        val line = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt())
-            if (isNext) setBackgroundResource(R.drawable.row_next)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        }
-        val color = if (isNext) 0xFFFFD27A.toInt() else 0xFFE6F2EE.toInt()
-        line.addView(TextView(this).apply {
-            text = e.kind.title
-            textSize = 16f
-            setTextColor(color)
-            if (isNext) setTypeface(typeface, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        line.addView(TextView(this).apply {
-            text = if (e.end != null) "${Timeline.fmt(e.time)} – ${Timeline.fmt(e.end)}" else Timeline.fmt(e.time)
-            textSize = 16f
-            setTextColor(color)
-            setTypeface(Typeface.MONOSPACE, if (isNext) Typeface.BOLD else Typeface.NORMAL)
-        })
-        return line
-    }
-
     private fun text(id: Int, t: String) {
         findViewById<TextView>(id).text = t
     }
@@ -276,6 +299,7 @@ class LockScreenActivity : Activity() {
     companion object {
         private val WEEKDAYS = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
         private val MONTHS = listOf("yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr")
+        private val CHIP_NAMES = mapOf(Kind.SUNRISE to "Quyosh", Kind.MAGHRIB to "Shom")
         private val HIJRI = listOf(
             "Muharram", "Safar", "Rabiul avval", "Rabiul oxir", "Jumodul avval", "Jumodul oxir",
             "Rajab", "Sha'bon", "Ramazon", "Shavvol", "Zulqa'da", "Zulhijja",

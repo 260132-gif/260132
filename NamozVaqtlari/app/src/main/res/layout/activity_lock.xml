@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- "Shisha" (C) dizayni: katta soat, namoz chiplari, shaffof kartalar -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/lockRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_lock"
     android:orientation="vertical">
 
     <ScrollView
@@ -11,139 +11,181 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
-            android:paddingTop="24dp">
-
-            <TextView
-                android:id="@+id/lClock"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-thin"
-                android:gravity="center"
-                android:textColor="#FFFFFF"
-                android:textSize="84sp" />
+            android:paddingTop="22dp">
 
             <TextView
                 android:id="@+id/lDate"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
                 android:gravity="center"
-                android:textColor="#D6E6E1"
+                android:textColor="#FFFFFF"
                 android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/lClock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-8dp"
+                android:fontFamily="sans-serif-black"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:letterSpacing="-0.03"
+                android:textColor="#FFFFFF"
+                android:textSize="108dp" />
 
             <TextView
                 android:id="@+id/lPlace"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:ellipsize="end"
                 android:gravity="center"
-                android:textColor="#9FBDB5"
+                android:maxLines="1"
+                android:textColor="#E6EBF7"
                 android:textSize="14sp" />
 
-            <!-- Keyingi namoz -->
+            <!-- Namoz vaqtlari chiplari -->
+            <LinearLayout
+                android:id="@+id/lChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal" />
+
+            <!-- Qolgan vaqt va ob-havo -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/card"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="16dp">
+                android:layout_marginTop="10dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
 
                 <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Keyingi"
-                        android:textColor="#9FBDB5"
-                        android:textSize="13sp" />
+                    android:background="@drawable/glass_card"
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
                     <TextView
                         android:id="@+id/lNextName"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="#FFFFFF"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
+                        android:textColor="#E6EBF7"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/lNextLeft"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
-                        android:textColor="#B8D4CC"
-                        android:textSize="14sp" />
+                        android:fontFamily="sans-serif-black"
+                        android:maxLines="1"
+                        android:textColor="#FFFFFF"
+                        android:textSize="32sp" />
+
+                    <TextView
+                        android:id="@+id/lNextTime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="#E6EBF7"
+                        android:textSize="13sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/lNextTime"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-light"
-                    android:textColor="@color/accent"
-                    android:textSize="44sp" />
+                <LinearLayout
+                    android:id="@+id/lWeather"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/glass_card"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <TextView
+                        android:id="@+id/lWxPlace"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="#E6EBF7"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/lWxTemp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-black"
+                        android:textColor="#FFFFFF"
+                        android:textSize="32sp" />
+
+                    <TextView
+                        android:id="@+id/lWxText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="#E6EBF7"
+                        android:textSize="13sp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/lWeather"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/card"
-                android:padding="14dp"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp" />
-
-            <LinearLayout
-                android:id="@+id/lRows"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/card"
-                android:orientation="vertical"
-                android:padding="6dp" />
-
+            <!-- Bugungi rejalar -->
             <LinearLayout
                 android:id="@+id/lPlansBox"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:background="@drawable/card"
+                android:background="@drawable/glass_card"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:paddingHorizontal="16dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="8dp">
 
-                <TextView
-                    android:id="@+id/lPlansTitle"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Bugungi rejalar"
+                        android:textColor="#E6EBF7"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/lPlansTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="#E6EBF7"
+                        android:textSize="13sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/lPlans"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="2dp"
                     android:orientation="vertical" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Bajarilganini belgilash uchun ish ustiga bosib turing"
-                    android:textColor="#9FBDB5"
+                    android:layout_marginTop="2dp"
+                    android:text="Bajarilganini belgilash uchun ustiga bosib turing"
+                    android:textColor="#C9D2E8"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -163,8 +205,8 @@
         android:gravity="center"
         android:paddingHorizontal="14dp"
         android:paddingVertical="6dp"
-        android:textColor="#B8D4CC"
-        android:textSize="14sp" />
+        android:textColor="#E6EBF7"
+        android:textSize="13sp" />
 
     <LinearLayout
         android:id="@+id/swipeHint"
@@ -172,21 +214,23 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingTop="8dp"
-        android:paddingBottom="18dp">
-
-        <ImageView
-            android:id="@+id/swipeArrow"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_chevron_up" />
+        android:paddingTop="10dp"
+        android:paddingBottom="14dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="Ochish uchun yuqoriga suring"
             android:textColor="#FFFFFF"
             android:textSize="14sp" />
+
+        <View
+            android:id="@+id/swipeArrow"
+            android:layout_width="134dp"
+            android:layout_height="5dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/home_bar"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </LinearLayout>

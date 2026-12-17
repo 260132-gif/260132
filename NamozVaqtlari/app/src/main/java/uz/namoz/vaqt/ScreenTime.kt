@@ -76,6 +76,16 @@ object ScreenTime {
         }
     }
 
+    /** Qisqa ko'rinish: "3 s 12 daq". */
+    fun short(ms: Long): String {
+        val mins = ms / 60_000
+        return when {
+            mins < 60 -> "$mins daq"
+            mins % 60 == 0L -> "${mins / 60} s"
+            else -> "${mins / 60} s ${mins % 60} daq"
+        }
+    }
+
     fun format(ms: Long): String {
         val mins = ms / 60_000
         val h = mins / 60
