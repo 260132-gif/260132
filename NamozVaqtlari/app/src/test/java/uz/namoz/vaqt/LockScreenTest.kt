@@ -10,6 +10,7 @@ import android.view.View
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -59,7 +60,10 @@ class LockScreenTest {
 
     @Test
     fun lockScreenRenders() {
-        Plans.save(app, "Ertalab yugurish\nBozorga borish\nOnamga qo'ng'iroq qilish")
+        Plans.saveText(app, Plans.today(), "Ertalab yugurish\nBozorga borish\nOnamga qo'ng'iroq qilish")
+        Plans.toggle(app, Plans.today(), 0)
+        ScreenTime.testMillis = 3 * 3600_000L + 12 * 60_000L
+        Settings.load(app).copy(screenLimitMin = 120).save(app)
         val st = Settings.load(app)
         app.getSharedPreferences("weather", android.content.Context.MODE_PRIVATE).edit()
             .putString("json", WeatherTest.SAMPLE).putLong("at", System.currentTimeMillis())
@@ -76,8 +80,33 @@ class LockScreenTest {
         val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
         File(out, "lock-sdk${Build.VERSION.SDK_INT}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-        // "Ochish" – qulf bo'lmasa ekranni yopadi
-        a.findViewById<View>(R.id.unlock).performClick()
+        ScreenTime.testMillis = null
+        // Ekran vaqti cheklovdan oshgan – qizil
+        assertTrue(a.findViewById<android.widget.TextView>(R.id.lScreen).text.contains("cheklovdan oshdi"))
+        // Ish ustiga bosib turish – bajarildi deb saqlanadi
+        val plans = a.findViewById<android.widget.LinearLayout>(R.id.lPlans)
+        assertEquals(3, plans.childCount)
+        plans.getChildAt(1).performLongClick()
+        assertEquals(2, Plans.progress(app, Plans.today()).done)
+        plans.getChildAt(0).performLongClick()
+        assertEquals(false, Plans.items(app, Plans.today())[0].done)
+
+        // Qisqa teginish – yopilmaydi
+        swipe(a, 2400f, 2380f)
+        assertEquals(false, a.isFinishing)
+        // Yuqoriga surish – qulf bo'lmasa ekranni yopadi
+        swipe(a, 2500f, 1700f)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         assertEquals(true, a.isFinishing)
+    }
+
+    private fun swipe(a: LockScreenActivity, fromY: Float, toY: Float) {
+        val t = android.os.SystemClock.uptimeMillis()
+        fun ev(action: Int, y: Float, dt: Long) =
+            android.view.MotionEvent.obtain(t, t + dt, action, 600f, y, 0)
+        a.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_DOWN, fromY, 0))
+        for (i in 1..10) a.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_MOVE, fromY + (toY - fromY) * i / 10, i * 16L))
+        a.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_UP, toY, 200))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
     }
 }

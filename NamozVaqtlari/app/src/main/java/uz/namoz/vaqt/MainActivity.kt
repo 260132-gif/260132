@@ -21,6 +21,7 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.Spinner
 import android.widget.Switch
 import android.widget.TextView
@@ -53,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var regionSpinner: Spinner
     private lateinit var citySpinner: Spinner
     private lateinit var plansEdit: EditText
+    private var plansDate: java.time.LocalDate = Plans.tomorrow()
     private lateinit var plansStatus: TextView
     private lateinit var screenText: TextView
     private lateinit var screenButton: Button
@@ -104,7 +106,7 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.lockTest).setOnClickListener {
             startActivity(Intent(this, LockScreenActivity::class.java))
         }
-        plansEdit.setText(Plans.text(this))
+        plansEdit.setText(Plans.text(this, plansDate))
         findViewById<Button>(R.id.plansSave).setOnClickListener { savePlans() }
         findViewById<Button>(R.id.plansClear).setOnClickListener {
             plansEdit.setText("")
@@ -127,6 +129,7 @@ class MainActivity : Activity() {
 
         settings = Settings.load(this)
         setupControls()
+        setupScreenLimit()
         findViewById<Button>(R.id.gpsButton).setOnClickListener { requestLocation() }
 
         if (settings.lockScreen && !LockNotifier.canNotify(this) && Build.VERSION.SDK_INT >= 33) {
@@ -222,15 +225,62 @@ class MainActivity : Activity() {
     }
 
     private fun savePlans() {
-        Plans.save(this, plansEdit.text.toString())
+        Plans.saveText(this, plansDate, plansEdit.text.toString())
         LockNotifier.refresh(this)
         renderPlansStatus()
-        toast(if (Plans.items(this).isEmpty()) "Rejalar tozalandi" else "Saqlandi — blokirovka ekranida ko'rinadi")
+        toast(if (Plans.items(this, plansDate).isEmpty()) "Rejalar tozalandi" else "Saqlandi — ertaga blokirovka ekranida chiqadi")
     }
 
+    private fun dayName(d: java.time.LocalDate) =
+        "${d.dayOfMonth}-${MONTHS[d.monthValue - 1].lowercase(Locale.ROOT)}"
+
     private fun renderPlansStatus() {
-        val n = Plans.items(this).size
-        plansStatus.text = if (n == 0) "Hozircha reja yo'q." else "Blokirovka ekranida: $n ta ish"
+        // Kun almashgan bo'lsa (ilova ochiq qolib ketgan), muharrirni yangi "ertaga"ga o'tkazamiz
+        val tomorrow = Plans.tomorrow()
+        if (tomorrow != plansDate) {
+            plansDate = tomorrow
+            plansEdit.setText(Plans.text(this, plansDate))
+        }
+        findViewById<TextView>(R.id.plansHint).text =
+            "Uxlashdan oldin yozing — ${dayName(plansDate)} kuni blokirovka ekranida \"Bugungi rejalar\" bo'lib chiqadi."
+        val n = Plans.items(this, plansDate).size
+        plansStatus.text = if (n == 0) "Ertaga uchun hali reja yo'q." else "Ertaga uchun: $n ta ish"
+        renderToday()
+    }
+
+    /** Bugungi rejalar ro'yxati va bajarilish foizi. Bosilsa — bajarildi/bajarilmadi. */
+    private fun renderToday() {
+        val day = Plans.today()
+        val items = Plans.items(this, day)
+        val pr = Plans.progress(this, day)
+        val list = findViewById<LinearLayout>(R.id.todayList)
+        list.removeAllViews()
+        findViewById<TextView>(R.id.todayPercent).text = if (pr.total == 0) "" else "${pr.percent}%"
+        findViewById<ProgressBar>(R.id.todayProgress).apply {
+            visibility = if (pr.total == 0) View.GONE else View.VISIBLE
+            progress = pr.percent
+        }
+        findViewById<TextView>(R.id.todaySummary).text = when {
+            pr.total == 0 -> "${dayName(day)} uchun reja yozilmagan edi."
+            pr.done == pr.total -> "Barakalla! Hammasi bajarildi (${pr.total}/${pr.total})."
+            else -> "${pr.total} ta ishdan ${pr.done} tasi bajarildi. Belgilash uchun ustiga bosing."
+        }
+        val dp = resources.displayMetrics.density
+        items.forEachIndexed { i, it ->
+            list.addView(TextView(this).apply {
+                text = (if (it.done) "✓  " else "○  ") + it.text
+                textSize = 16f
+                minHeight = (44 * dp).toInt()
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setTextColor(if (it.done) 0xFF8FB3A9.toInt() else 0xFFFFFFFF.toInt())
+                if (it.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                setOnClickListener {
+                    Plans.toggle(this@MainActivity, day, i)
+                    LockNotifier.refresh(this@MainActivity)
+                    renderToday()
+                }
+            })
+        }
     }
 
     /** Katta blokirovka ekrani ishlashi uchun kerakli ruxsatlar ro'yxati. */
@@ -303,13 +353,26 @@ class MainActivity : Activity() {
         runCatching { startActivity(i) }.onFailure { runCatching { startActivity(LockOverlay.appDetails(this)) } }
     }
 
+    private fun setupScreenLimit() {
+        val spinner = findViewById<Spinner>(R.id.screenLimit)
+        spinner.adapter = spinnerAdapter(SCREEN_LIMITS.map { if (it == 0) "Yo'q" else ScreenTime.formatLimit(it) })
+        spinner.setSelection(SCREEN_LIMITS.indexOf(settings.screenLimitMin).coerceAtLeast(0))
+        spinner.onItemSelectedListener = onSelect { pos ->
+            update(settings.copy(screenLimitMin = SCREEN_LIMITS[pos]))
+            renderScreenTime()
+        }
+    }
+
     private fun renderScreenTime() {
         val ms = ScreenTime.todayMillis(this)
         if (ms == null) {
             screenText.text = "Ekran vaqtini ko'rsatish uchun \"Foydalanish tarixi\" ruxsatini bering: ro'yxatdan \"Namoz Vaqtlari\"ni toping va yoqing."
             screenButton.visibility = View.VISIBLE
         } else {
-            screenText.text = "Bugun: ${ScreenTime.format(ms)}"
+            val over = settings.screenLimitMin > 0 && ms > settings.screenLimitMin * 60_000L
+            screenText.text = "Bugun: ${ScreenTime.withLimit(ms, settings.screenLimitMin)}" +
+                if (over) "\n⚠ Cheklovdan oshdi — blokirovka ekranida qizil bo'lib chiqadi" else ""
+            screenText.setTextColor(if (over) 0xFFFF6B5E.toInt() else 0xFFE6F2EE.toInt())
             screenButton.visibility = View.GONE
         }
     }
@@ -530,6 +593,7 @@ class MainActivity : Activity() {
         private const val REQ_LOC = 1
         private const val REQ_NOTIF = 2
         private const val GPS_LABEL = "📍 Joriy joylashuv (GPS)"
+        private val SCREEN_LIMITS = listOf(0, 60, 90, 120, 180, 240, 300, 360)
         private val SHORT_DAYS = listOf("Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya")
         private val WEEKDAYS = listOf("Dushanba", "Seshanba", "Chorshanba", "Payshanba", "Juma", "Shanba", "Yakshanba")
         private val MONTHS = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr")

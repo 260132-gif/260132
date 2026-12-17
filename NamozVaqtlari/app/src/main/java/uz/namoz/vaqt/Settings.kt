@@ -15,6 +15,8 @@ data class Settings(
     val lockScreen: Boolean,
     /** Telefon yoqilganda qulf ustida katta ekran ko'rsatish. */
     val lockOverlay: Boolean = true,
+    /** Kunlik ekran vaqti cheklovi, daqiqada (0 — cheklov yo'q). */
+    val screenLimitMin: Int = 0,
 ) {
     /** Bildirishnoma va sarlavhada ko'rsatiladigan nom. */
     val title: String get() = placeName
@@ -38,6 +40,7 @@ data class Settings(
                 hanafi = p.getBoolean("hanafi", true),
                 lockScreen = p.getBoolean("lock", true),
                 lockOverlay = p.getBoolean("overlay", true),
+                screenLimitMin = p.getInt("slimit", 0),
             )
         }
     }
@@ -53,6 +56,7 @@ data class Settings(
             .putBoolean("hanafi", hanafi)
             .putBoolean("lock", lockScreen)
             .putBoolean("overlay", lockOverlay)
+            .putInt("slimit", screenLimitMin)
             .apply()
     }
 }

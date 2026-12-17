@@ -7,6 +7,7 @@
     android:orientation="vertical">
 
     <ScrollView
+        android:id="@+id/lScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -123,44 +124,69 @@
                 android:padding="14dp">
 
                 <TextView
+                    android:id="@+id/lPlansTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="📝 Rejalar"
                     android:textColor="#FFFFFF"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <TextView
+                <LinearLayout
                     android:id="@+id/lPlans"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:lineSpacingExtra="4dp"
-                    android:textColor="#E6F2EE"
-                    android:textSize="15sp" />
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Bajarilganini belgilash uchun ish ustiga bosib turing"
+                    android:textColor="#9FBDB5"
+                    android:textSize="12sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/lScreen"
+            <Space
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:layout_marginBottom="12dp"
-                android:gravity="center"
-                android:textColor="#9FBDB5"
-                android:textSize="14sp" />
+                android:layout_height="12dp" />
         </LinearLayout>
     </ScrollView>
 
-    <Button
-        android:id="@+id/unlock"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
+    <TextView
+        android:id="@+id/lScreen"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
         android:layout_marginHorizontal="20dp"
-        android:layout_marginBottom="16dp"
-        android:background="@drawable/button"
-        android:text="🔓  Ochish"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF"
-        android:textSize="17sp" />
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="6dp"
+        android:textColor="#B8D4CC"
+        android:textSize="14sp" />
+
+    <LinearLayout
+        android:id="@+id/swipeHint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="8dp"
+        android:paddingBottom="18dp">
+
+        <ImageView
+            android:id="@+id/swipeArrow"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_chevron_up" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Ochish uchun yuqoriga suring"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
 </LinearLayout>

@@ -24,7 +24,11 @@ object ScreenTime {
     }
 
     /** Bugungi ekran vaqti, millisekundda; ruxsat bo'lmasa null. */
+    /** Faqat testlar uchun: tayyor qiymat. */
+    internal var testMillis: Long? = null
+
     fun todayMillis(ctx: Context, now: Long = System.currentTimeMillis()): Long? {
+        testMillis?.let { return it }
         if (!hasAccess(ctx)) return null
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val usm = ctx.getSystemService(UsageStatsManager::class.java) ?: return null
@@ -56,6 +60,20 @@ object ScreenTime {
                 usm.queryAndAggregateUsageStats(start, now).values.sumOf { it.totalTimeInForeground }
             }
         }.getOrNull()
+    }
+
+    /** "3 soat 12 daqiqa / 2 soat" ko'rinishi. */
+    fun withLimit(ms: Long, limitMin: Int): String =
+        if (limitMin <= 0) format(ms) else "${format(ms)} / ${formatLimit(limitMin)}"
+
+    fun formatLimit(min: Int): String {
+        val h = min / 60
+        val m = min % 60
+        return when {
+            h == 0 -> "$m daqiqa"
+            m == 0 -> "$h soat"
+            else -> "$h soat $m daqiqa"
+        }
     }
 
     fun format(ms: Long): String {

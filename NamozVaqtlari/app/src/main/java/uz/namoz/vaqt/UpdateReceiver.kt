@@ -9,7 +9,7 @@ class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             LockNotifier.ACTION_PLANS_DONE -> {
-                Plans.clear(context)
+                Plans.markAllDone(context, Plans.today())
                 LockNotifier.refresh(context)
             }
             LockNotifier.ACTION_UPDATE,

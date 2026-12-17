@@ -55,12 +55,27 @@ class AppRunTest {
         app.getSharedPreferences("weather", android.content.Context.MODE_PRIVATE).edit()
             .putString("json", WeatherTest.SAMPLE).putLong("at", System.currentTimeMillis())
             .putFloat("lat", st.lat.toFloat()).putFloat("lng", st.lng.toFloat()).commit()
-        Plans.save(app, "Ertalab yugurish\nBozorga borish\n\nKitob o'qish – 20 bet")
+        Plans.saveText(app, Plans.today(), "Ertalab yugurish\nBozorga borish\n\nKitob o'qish – 20 bet")
+        Plans.toggle(app, Plans.today(), 0)
+        Plans.saveText(app, Plans.tomorrow(), "Dars tayyorlash")
+        ScreenTime.testMillis = 3 * 3600_000L + 12 * 60_000L
+        Settings.load(app).copy(screenLimitMin = 120).save(app)
 
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         val root = activity.window.decorView
         save(root, "main", 1233, 0)
+
+        // Bugungi rejalar: 1/3 bajarildi → 33%
+        assertEquals("33%", activity.findViewById<android.widget.TextView>(R.id.todayPercent).text.toString())
+        val today = activity.findViewById<android.widget.LinearLayout>(R.id.todayList)
+        assertEquals(3, today.childCount)
+        today.getChildAt(1).performClick()
+        assertEquals("67%", activity.findViewById<android.widget.TextView>(R.id.todayPercent).text.toString())
+        // Ertangi rejalar muharriri ertangi kunni ko'rsatadi
+        assertEquals("Dars tayyorlash", activity.findViewById<android.widget.EditText>(R.id.plansEdit).text.toString())
+        assertTrue(activity.findViewById<android.widget.TextView>(R.id.screenText).text.contains("Cheklovdan oshdi"))
+        save(root, "main-plans", 1233, 0)
 
         // Asosiy ekran: 7 qator (tahajjud + 6 vaqt)
         val rows = activity.findViewById<android.widget.LinearLayout>(R.id.rows)
@@ -89,7 +104,7 @@ class AppRunTest {
         val posted = shadowOf(nm).allNotifications
         assertTrue("bildirishnoma chiqmadi", posted.isNotEmpty())
         val n = posted.first { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.contains("—") == true }
-        val plansN = posted.firstOrNull { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("Rejalar") == true }
+        val plansN = posted.firstOrNull { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("Bugungi rejalar") == true }
         assertNotNull("rejalar bildirishnomasi chiqmadi", plansN)
         assertEquals(Notification.VISIBILITY_PUBLIC, plansN!!.visibility)
         println("PLANS title=" + plansN.extras.getCharSequence(Notification.EXTRA_TITLE))
@@ -114,10 +129,14 @@ class AppRunTest {
         // Qayta yuklash (BOOT_COMPLETED) xatosiz
         UpdateReceiver().onReceive(app, android.content.Intent(android.content.Intent.ACTION_BOOT_COMPLETED))
 
-        // "Hammasi bajarildi" tugmasi rejalarni tozalaydi
+        assertTrue(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)!!.contains("CHEKLOVDAN OSHDI"))
+
+        // "Hammasi bajarildi" tugmasi bugungi rejalarni bajarilgan qiladi (o'chirmaydi)
         UpdateReceiver().onReceive(app, android.content.Intent(LockNotifier.ACTION_PLANS_DONE))
-        assertTrue(Plans.items(app).isEmpty())
-        assertTrue(shadowOf(nm).allNotifications.none { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("Rejalar") == true })
+        assertEquals(100, Plans.progress(app, Plans.today()).percent)
+        assertEquals(3, Plans.items(app, Plans.today()).size)
+        assertTrue(shadowOf(nm).allNotifications.none { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("Bugungi rejalar") == true })
+        ScreenTime.testMillis = null
 
         controller.pause().stop().destroy()
     }

@@ -43,7 +43,7 @@ object LockNotifier {
         nm.notify(NOTIF_ID, timesNotification(ctx, d))
 
         val plans = d.plans
-        if (plans.isEmpty()) nm.cancel(PLANS_ID) else nm.notify(PLANS_ID, buildPlans(ctx, plans))
+        if (plans.isEmpty() || plans.all { it.done }) nm.cancel(PLANS_ID) else nm.notify(PLANS_ID, buildPlans(ctx, plans))
 
         val nextPrayer = s.next.time.toInstant().toEpochMilli() + 1_000
         if (screen != null) {
@@ -62,7 +62,7 @@ object LockNotifier {
     /** Namoz vaqtlari bildirishnomasi (xizmat ham shuni ishlatadi). */
     fun timesNotification(ctx: Context, d: LockData): Notification {
         ensureChannel(ctx)
-        return buildTimes(ctx, d.schedule, d.weather, d.screenMs)
+        return buildTimes(ctx, d)
     }
 
     private fun ensureChannel(ctx: Context) {
@@ -94,7 +94,9 @@ object LockNotifier {
         .setColor(0xFF1E6F5C.toInt())
         .setContentIntent(openApp(ctx))
 
-    private fun buildTimes(ctx: Context, s: Schedule, wx: Forecast?, screenMs: Long?): Notification {
+    private fun buildTimes(ctx: Context, d: LockData): Notification {
+        val s = d.schedule
+        val wx = d.weather
         val f = Timeline::fmt
         val compact = s.rows.filter { it.kind != Kind.TAHAJJUD }.joinToString("  ") {
             "${shortName(it.kind)} ${f(it.time)}"
@@ -104,7 +106,10 @@ object LockNotifier {
             val d = it.days.firstOrNull()
             lines += Weather.short(it) + (d?.let { t -> "  (${Weather.deg(t.min)} … ${Weather.deg(t.max)})" } ?: "")
         }
-        screenMs?.let { lines += "Ekran vaqti bugun: ${ScreenTime.format(it)}" }
+        d.screenMs?.let {
+            lines += (if (d.screenOver) "⚠ CHEKLOVDAN OSHDI — " else "") +
+                "Ekran vaqti: ${ScreenTime.withLimit(it, d.settings.screenLimitMin)}"
+        }
         s.rows.forEach { e ->
             val time = if (e.end != null) "${f(e.time)} – ${f(e.end)}" else f(e.time)
             lines += (if (e == s.next) "▶ " else "") + "${e.kind.title}:  $time"
@@ -125,17 +130,20 @@ object LockNotifier {
             .build()
     }
 
-    private fun buildPlans(ctx: Context, items: List<String>): Notification {
-        val style = Notification.InboxStyle().setBigContentTitle("Rejalar (${items.size})")
-        items.take(7).forEach { style.addLine("• $it") }
-        if (items.size > 7) style.setSummaryText("yana ${items.size - 7} ta")
+    private fun buildPlans(ctx: Context, plans: List<Plans.Item>): Notification {
+        val left = plans.filter { !it.done }.map { it.text }
+        val title = "Bugungi rejalar · ${plans.size - left.size}/${plans.size} bajarildi"
+        val style = Notification.InboxStyle().setBigContentTitle(title)
+        left.take(7).forEach { style.addLine("○ $it") }
+        if (left.size > 7) style.setSummaryText("yana ${left.size - 7} ta")
+        val items = left
         val done = PendingIntent.getBroadcast(
             ctx, 1, Intent(ctx, UpdateReceiver::class.java).setAction(ACTION_PLANS_DONE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return base(ctx)
             .setSmallIcon(R.drawable.ic_stat_note)
-            .setContentTitle("Rejalar (${items.size})")
+            .setContentTitle(title)
             .setContentText(items.joinToString(" · "))
             .setStyle(style)
             .setShowWhen(false)
