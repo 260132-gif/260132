@@ -27,10 +27,14 @@ import kotlin.math.sin
 object Themes {
     const val SKY = "sky"
     const val GLASS = "glass"
-    val ALL = listOf(SKY to "Shahar osmoni (haqiqiy quyosh)", GLASS to "Shisha")
+    val ALL = listOf(SKY to "Shahar osmoni + Naqsh", GLASS to "Shisha")
 
     fun background(ctx: Context): Drawable =
         if (Settings.load(ctx).theme == GLASS) GlassBackground() else SkyBackground(ctx.applicationContext)
+
+    /** Ilova ichi foni: standart mavzuda "Naqsh". */
+    fun appBackground(ctx: Context): Drawable =
+        if (Settings.load(ctx).theme == GLASS) GlassBackground() else NaqshBackground(ctx.resources.displayMetrics.density)
 
     /** Fon osmon bo'lsa, uni hozirgi vaqtga moslaydi. */
     fun tick(d: Drawable?) {

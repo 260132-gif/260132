@@ -44,7 +44,6 @@ class MainActivity : Activity() {
             if (minute != lastMinute) {
                 lastMinute = minute
                 render()
-                Themes.tick(window.decorView.background)
                 tasbeh.tick()
             }
             handler.postDelayed(this, 1_000)
@@ -135,7 +134,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        window.setBackgroundDrawable(Themes.background(this))
+        window.setBackgroundDrawable(Themes.appBackground(this))
         EdgeToEdge.apply(this, findViewById(R.id.root))
         clockView = findViewById(R.id.clock)
         tasbeh = TasbehPanel(this).also { it.onHide = { renderTasbeh() } }
@@ -420,7 +419,7 @@ class MainActivity : Activity() {
         spinner.setSelection(Themes.ALL.indexOfFirst { it.first == settings.theme }.coerceAtLeast(0), false)
         spinner.onItemSelectedListener = onSelect { pos ->
             update(settings.copy(theme = Themes.ALL[pos].first))
-            window.setBackgroundDrawable(Themes.background(this))
+            window.setBackgroundDrawable(Themes.appBackground(this))
             tasbeh.refreshBackground()
         }
     }

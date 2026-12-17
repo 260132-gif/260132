@@ -62,6 +62,7 @@ class AppRunTest {
         Settings.load(app).copy(screenLimitMin = 120).save(app)
 
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertTrue("ilova foni naqsh emas", controller.get().window.decorView.background is NaqshBackground)
         val activity = controller.get()
         val root = activity.window.decorView
         save(root, "main", 1233, 0)

@@ -225,16 +225,19 @@ class TasbehPanel(private val activity: Activity) {
 
     val isShown get() = root.visibility == View.VISIBLE
 
+    /** Tasbeh doim tinch fonda (naqsh) — raqamlar aniq o'qilishi uchun. */
+    private fun bg() = Themes.appBackground(activity)
+
     /** Fonni hozirgi vaqtga moslash (Dinamik osmon). */
     fun tick() = Themes.tick(root.background)
 
     /** Mavzu o'zgarganda fonni almashtirish. */
-    fun refreshBackground() { root.background = Themes.background(activity) }
+    fun refreshBackground() { root.background = bg() }
     var onHide: (() -> Unit)? = null
 
     init {
         root.visibility = View.GONE
-        root.background = Themes.background(activity)
+        root.background = bg()
         activity.addContentView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.setOnClickListener { add() }
         root.findViewById<View>(R.id.tClose).setOnClickListener { hide() }
