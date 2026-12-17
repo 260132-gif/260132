@@ -171,7 +171,7 @@ class SkyBackground(private val ctx: Context, private val clock: () -> ZonedDate
             paint.color = sc
             val flat = if (alt < 3) 0.88f else 1f
             c.drawOval(sx - rr, sy - rr * flat, sx + rr, sy + rr * flat, paint)
-            paint.color = Color.argb(((1 - low * 0.7f) * 255).toInt(), 255, 255, 250)
+            paint.color = Color.argb(((1 - low * 0.7f) * 255).toInt(), 255, 247, 205)
             c.drawCircle(sx, sy, rr * 0.7f, paint)
             c.restore()
         }
@@ -241,9 +241,9 @@ class SkyBackground(private val ctx: Context, private val clock: () -> ZonedDate
 
         // Quyosh balandligiga qarab ranglar: (daraja, rang)
         private val ZEN = arrayOf(-18f to 0xFF02040F, -12f to 0xFF070D2A, -6f to 0xFF141B47, -2f to 0xFF26336F, 2f to 0xFF3657A0, 8f to 0xFF2F64BF, 20f to 0xFF2463C9, 40f to 0xFF1F5CCC)
-        private val MID = arrayOf(-18f to 0xFF0A1030, -12f to 0xFF0D1438, -6f to 0xFF2D2C63, -2f to 0xFF7A4F86, 1f to 0xFFC77A83, 4f to 0xFFD99C8A, 10f to 0xFF8FB5E3, 25f to 0xFF6FA3E6)
-        private val HOR = arrayOf(-18f to 0xFF18204A, -12f to 0xFF222A5A, -6f to 0xFF5A3A6C, -3f to 0xFFC2566A, 0f to 0xFFF2804C, 3f to 0xFFF9A964, 7f to 0xFFF6CF97, 14f to 0xFFD6E6F5, 30f to 0xFFC2DCF5)
-        private val SUN = arrayOf(0f to 0xFFFF6A2A, 3f to 0xFFFF9B45, 8f to 0xFFFFD38A, 16f to 0xFFFFF6DC, 30f to 0xFFFFFFFF)
+        private val MID = arrayOf(-18f to 0xFF0A1030, -12f to 0xFF0D1438, -6f to 0xFF2D2C63, -2f to 0xFF7A4F86, 1f to 0xFFC77A83, 4f to 0xFFD99C8A, 10f to 0xFF7DA8E0, 25f to 0xFF5C95E0)
+        private val HOR = arrayOf(-18f to 0xFF18204A, -12f to 0xFF222A5A, -6f to 0xFF5A3A6C, -3f to 0xFFC2566A, 0f to 0xFFF2804C, 3f to 0xFFF9A964, 7f to 0xFFF2C994, 14f to 0xFFA9CBEF, 30f to 0xFF97C0EE)
+        private val SUN = arrayOf(0f to 0xFFFF5A1F, 3f to 0xFFFF8C3A, 8f to 0xFFFFBE55, 16f to 0xFFFFD866, 30f to 0xFFFFE47E, 60f to 0xFFFFEFA8)
         private val GROUND = arrayOf(-12f to 0xFF05071A, -4f to 0xFF140F2C, 2f to 0xFF1F1733, 10f to 0xFF1A2238, 25f to 0xFF1D2840)
 
         private fun lerp(keys: Array<Pair<Float, Long>>, x: Float): Int {
