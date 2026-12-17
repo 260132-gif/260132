@@ -224,11 +224,17 @@ class TasbehPanel(private val activity: Activity) {
     private val chips = root.findViewById<LinearLayout>(R.id.tChips)
 
     val isShown get() = root.visibility == View.VISIBLE
+
+    /** Fonni hozirgi vaqtga moslash (Dinamik osmon). */
+    fun tick() = Themes.tick(root.background)
+
+    /** Mavzu o'zgarganda fonni almashtirish. */
+    fun refreshBackground() { root.background = Themes.background(activity) }
     var onHide: (() -> Unit)? = null
 
     init {
         root.visibility = View.GONE
-        root.background = GlassBackground()
+        root.background = Themes.background(activity)
         activity.addContentView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.setOnClickListener { add() }
         root.findViewById<View>(R.id.tClose).setOnClickListener { hide() }

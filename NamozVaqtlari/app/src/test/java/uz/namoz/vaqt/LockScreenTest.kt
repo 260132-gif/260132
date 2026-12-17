@@ -146,6 +146,42 @@ class LockScreenTest {
     }
 
     @Test
+    @Config(sdk = [34])
+    fun dynamicSkyFollowsPrayerTimes() {
+        val st = Settings.load(app)
+        assertEquals(Themes.SKY, st.theme)
+        val day = java.time.LocalDate.of(2026, 12, 17)
+        val t = PrayerCalc.compute(day, st.lat, st.lng, st.zone, st.method, st.hanafi)
+        val cases = listOf(
+            "tun" to t.fajr.minusHours(2),
+            "tong" to t.sunrise.minusMinutes(5),
+            "kun" to t.dhuhr.plusMinutes(90),
+            "shom" to t.sunset.plusMinutes(5),
+        )
+        val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
+        try {
+            for ((name, now) in cases) {
+                SkyBackground.testNow = now
+                val a = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+                val sky = a.findViewById<View>(R.id.lockRoot).background as SkyBackground
+                assertEquals(name, sky.phase.title.lowercase())
+                val root = a.window.decorView
+                root.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY))
+                root.layout(0, 0, 1233, 2673)
+                val bmp = Bitmap.createBitmap(1233, 2673, Bitmap.Config.ARGB_8888)
+                root.draw(Canvas(bmp))
+                File(out, "sky-$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            // Shisha mavzusi tanlansa – eski fon
+            Settings.load(app).copy(theme = Themes.GLASS).save(app)
+            val a = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
+            assertTrue(a.findViewById<View>(R.id.lockRoot).background is GlassBackground)
+        } finally {
+            SkyBackground.testNow = null
+        }
+    }
+
+    @Test
     fun screenOnRefreshesStaleWeatherOnly() {
         if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         var calls = 0

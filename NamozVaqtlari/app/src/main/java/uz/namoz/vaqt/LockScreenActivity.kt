@@ -42,7 +42,7 @@ class LockScreenActivity : Activity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
         }
         setContentView(R.layout.activity_lock)
-        findViewById<View>(R.id.lockRoot).background = GlassBackground()
+        findViewById<View>(R.id.lockRoot).background = Themes.background(this)
         EdgeToEdge.apply(this, findViewById(R.id.lockRoot))
         tasbeh = TasbehPanel(this)
     }
@@ -169,6 +169,8 @@ class LockScreenActivity : Activity() {
         val d = LockData.load(this)
         val now = ZonedDateTime.now(d.settings.zone)
         val s = d.schedule
+        Themes.tick(findViewById<View>(R.id.lockRoot).background)
+        tasbeh.tick()
 
         text(R.id.lClock, Timeline.fmt(now))
         text(R.id.lDate, "${WEEKDAYS[now.dayOfWeek.value - 1]}, ${now.dayOfMonth}-${MONTHS[now.monthValue - 1]}")

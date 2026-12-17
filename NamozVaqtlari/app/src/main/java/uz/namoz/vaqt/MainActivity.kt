@@ -44,6 +44,8 @@ class MainActivity : Activity() {
             if (minute != lastMinute) {
                 lastMinute = minute
                 render()
+                Themes.tick(window.decorView.background)
+                tasbeh.tick()
             }
             handler.postDelayed(this, 1_000)
         }
@@ -133,7 +135,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        window.setBackgroundDrawable(GlassBackground())
+        window.setBackgroundDrawable(Themes.background(this))
         EdgeToEdge.apply(this, findViewById(R.id.root))
         clockView = findViewById(R.id.clock)
         tasbeh = TasbehPanel(this).also { it.onHide = { renderTasbeh() } }
@@ -187,6 +189,7 @@ class MainActivity : Activity() {
         settings = Settings.load(this)
         setupControls()
         setupScreenLimit()
+        setupTheme()
         findViewById<Button>(R.id.gpsButton).setOnClickListener { requestLocation() }
 
         if (settings.lockScreen && !LockNotifier.canNotify(this) && Build.VERSION.SDK_INT >= 33) {
@@ -409,6 +412,17 @@ class MainActivity : Activity() {
 
     private fun open(i: Intent) {
         runCatching { startActivity(i) }.onFailure { runCatching { startActivity(LockOverlay.appDetails(this)) } }
+    }
+
+    private fun setupTheme() {
+        val spinner = findViewById<Spinner>(R.id.themeSpinner)
+        spinner.adapter = spinnerAdapter(Themes.ALL.map { it.second })
+        spinner.setSelection(Themes.ALL.indexOfFirst { it.first == settings.theme }.coerceAtLeast(0), false)
+        spinner.onItemSelectedListener = onSelect { pos ->
+            update(settings.copy(theme = Themes.ALL[pos].first))
+            window.setBackgroundDrawable(Themes.background(this))
+            tasbeh.refreshBackground()
+        }
     }
 
     private fun setupScreenLimit() {

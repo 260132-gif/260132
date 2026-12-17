@@ -17,6 +17,8 @@ data class Settings(
     val lockOverlay: Boolean = true,
     /** Kunlik ekran vaqti cheklovi, daqiqada (0 — cheklov yo'q). */
     val screenLimitMin: Int = 0,
+    /** Fon mavzusi: Themes.SKY yoki Themes.GLASS. */
+    val theme: String = Themes.SKY,
 ) {
     /** Bildirishnoma va sarlavhada ko'rsatiladigan nom. */
     val title: String get() = placeName
@@ -41,6 +43,7 @@ data class Settings(
                 lockScreen = p.getBoolean("lock", true),
                 lockOverlay = p.getBoolean("overlay", true),
                 screenLimitMin = p.getInt("slimit", 0),
+                theme = p.getString("theme", Themes.SKY)!!,
             )
         }
     }
@@ -57,6 +60,7 @@ data class Settings(
             .putBoolean("lock", lockScreen)
             .putBoolean("overlay", lockOverlay)
             .putInt("slimit", screenLimitMin)
+            .putString("theme", theme)
             .apply()
     }
 }

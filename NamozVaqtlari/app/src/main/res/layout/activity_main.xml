@@ -507,6 +507,13 @@
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF" />
 
+            <TextView style="@style/Label" android:text="Mavzu (fon)" />
+            <Spinner
+                android:id="@+id/themeSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:popupBackground="#222E52" />
+
             <TextView style="@style/Label" android:text="Hisoblash usuli (bomdod / xufton)" />
             <Spinner
                 android:id="@+id/methodSpinner"
