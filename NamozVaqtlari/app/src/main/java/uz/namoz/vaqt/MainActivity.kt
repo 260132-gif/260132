@@ -67,11 +67,40 @@ class MainActivity : Activity() {
         if (tasbeh.isShown) tasbeh.hide() else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
+    /** Har bir zikr necha marta aytilgani. */
     private fun renderTasbeh() {
-        val n = TasbehStore.count(this)
-        findViewById<TextView>(R.id.tasbehText).text =
-            if (n == 0) "Ekranning istalgan joyiga ikki marta bosing — tasbeh ochiladi (blokirovka ekranida ham)."
-            else "Hozirgi sanoq: $n · ${TasbehStore.dhikr(n)}. Ikki marta bosib davom ettiring."
+        val list = TasbehStore.list(this)
+        val cur = TasbehStore.currentIndex(this)
+        val box = findViewById<LinearLayout>(R.id.tasbehList)
+        box.removeAllViews()
+        val dp = resources.displayMetrics.density
+        list.forEachIndexed { i, z ->
+            box.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                minimumHeight = (48 * dp).toInt()
+                setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+                if (i == cur) setBackgroundResource(R.drawable.row_current)
+                addView(TextView(context).apply {
+                    text = (if (i == cur) "● " else "") + z.name
+                    textSize = 16f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    if (i == cur) setTypeface(typeface, Typeface.BOLD)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                addView(TextView(context).apply {
+                    text = "${z.count} marta"
+                    textSize = 16f
+                    setTextColor(0xFFE6EBF7.toInt())
+                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                })
+                setOnClickListener {
+                    TasbehStore.select(this@MainActivity, i)
+                    tasbeh.show()
+                }
+                setOnLongClickListener { ZikrDialogs.menu(this@MainActivity, i) { renderTasbeh() }; true }
+            })
+        }
     }
     private var lastMinute = -1L
     private lateinit var dateView: TextView
@@ -109,6 +138,7 @@ class MainActivity : Activity() {
         clockView = findViewById(R.id.clock)
         tasbeh = TasbehPanel(this).also { it.onHide = { renderTasbeh() } }
         findViewById<Button>(R.id.tasbehOpen).setOnClickListener { tasbeh.show() }
+        findViewById<Button>(R.id.tasbehAdd).setOnClickListener { ZikrDialogs.edit(this, null) { renderTasbeh() } }
 
         placeView = findViewById(R.id.place)
         dateView = findViewById(R.id.date)

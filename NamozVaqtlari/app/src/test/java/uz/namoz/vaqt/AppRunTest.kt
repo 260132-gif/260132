@@ -77,6 +77,9 @@ class AppRunTest {
         assertTrue(activity.findViewById<android.widget.TextView>(R.id.screenText).text.contains("Cheklovdan oshdi"))
         save(root, "main-plans", 1233, 0)
 
+        // Tasbeh kartasi: zikrlar ro'yxati
+        assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.tasbehList).childCount)
+
         // Asosiy ekran: 7 qator (tahajjud + 6 vaqt)
         val rows = activity.findViewById<android.widget.LinearLayout>(R.id.rows)
         assertEquals(7, rows.childCount)

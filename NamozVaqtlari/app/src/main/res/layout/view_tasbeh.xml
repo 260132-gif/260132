@@ -38,11 +38,28 @@
             android:textSize="20sp" />
     </LinearLayout>
 
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/tChips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
     <TextView
         android:id="@+id/tName"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="36dp"
+        android:layout_marginHorizontal="20dp"
+        android:gravity="center"
+        android:layout_marginTop="28dp"
         android:fontFamily="sans-serif-medium"
         android:textColor="#FFFFFF"
         android:textSize="28sp" />
@@ -69,7 +86,9 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Sanash uchun ekranning istalgan joyiga bosing"
+        android:gravity="center"
+        android:paddingHorizontal="20dp"
+        android:text="Sanash uchun ekranning istalgan joyiga bosing.\nZikrni tahrirlash uchun nomini bosib turing."
         android:textColor="#C9D2E8"
         android:textSize="14sp" />
 

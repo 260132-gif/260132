@@ -102,7 +102,9 @@ class LockScreenTest {
 
     @Test
     fun doubleTapOpensTasbehAndCountContinues() {
-        TasbehStore.set(app, 31)
+        // O'z zikrini qo'shadi: Ixlos surasi, davra 3 ta
+        TasbehStore.add(app, "Ixlos surasi", 3)
+        assertEquals(3, TasbehStore.currentIndex(app))
         val a = Robolectric.buildActivity(LockScreenActivity::class.java).setup().get()
         val t = android.os.SystemClock.uptimeMillis()
         fun tap(at: Long) {
@@ -113,21 +115,28 @@ class LockScreenTest {
         tap(t + 150)
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
         val ring = a.findViewById<TasbehRing>(R.id.tRing)
-        val panel = ring.rootView.findViewById<View>(R.id.tRing).parent as View
+        val panel = ring.parent as View
         assertEquals(View.VISIBLE, panel.visibility)
-        assertEquals(31, ring.value)
+        assertEquals("Ixlos surasi", a.findViewById<android.widget.TextView>(R.id.tName).text.toString())
+        repeat(4) { panel.performClick() }
+        assertEquals(4, TasbehStore.current(app).count)
+        assertEquals(1, TasbehStore.inRound(TasbehStore.current(app)))
+        // Boshqa zikrga o'tish (chip) – har biri o'z sanog'ini saqlaydi
+        val chips = a.findViewById<android.widget.LinearLayout>(R.id.tChips)
+        assertEquals(5, chips.childCount) // 4 zikr + "Qo'shish"
+        chips.getChildAt(0).performClick()
         panel.performClick()
-        panel.performClick()
-        assertEquals(33, TasbehStore.count(app))
-        assertEquals("Subhanalloh", a.findViewById<android.widget.TextView>(R.id.tName).text.toString())
-        panel.performClick()
-        assertEquals("Alhamdulillah", a.findViewById<android.widget.TextView>(R.id.tName).text.toString())
+        assertEquals(1, TasbehStore.list(app)[0].count)
+        assertEquals(4, TasbehStore.list(app)[3].count)
         // Yopib qayta ochilsa sanoq davom etadi
         a.findViewById<View>(R.id.tClose).performClick()
         assertEquals(View.GONE, panel.visibility)
-        assertEquals(34, TasbehStore.count(app))
+        TasbehStore.select(app, 3)
         val bmp = Bitmap.createBitmap(1233, 2673, Bitmap.Config.ARGB_8888)
-        panel.visibility = View.VISIBLE
+        tap(t + 2000)
+        tap(t + 2150)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(4, ring.zikr.count)
         val root = a.window.decorView
         root.measure(View.MeasureSpec.makeMeasureSpec(1233, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2673, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, 1233, 2673)
