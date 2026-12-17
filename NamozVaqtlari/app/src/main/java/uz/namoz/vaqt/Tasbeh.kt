@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.text.InputType
 import android.util.AttributeSet
 import android.view.Gravity
@@ -185,8 +184,8 @@ class TasbehRing @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         style = Paint.Style.STROKE; strokeWidth = 14 * dp; color = 0xFFFFFFFF.toInt(); strokeCap = Paint.Cap.ROUND
     }
     private val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL); textSize = 84 * dp
+        color = TEXT; textAlign = Paint.Align.CENTER
+        typeface = Fonts.medium(context); textSize = 84 * dp
     }
     private val small = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFE6EBF7.toInt(); textAlign = Paint.Align.CENTER; textSize = 18 * dp
@@ -298,8 +297,8 @@ class TasbehPanel(private val activity: Activity) {
             minHeight = (44 * dp).toInt()
             setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0)
             setBackgroundResource(if (on) R.drawable.glass_chip_on else R.drawable.glass_chip)
-            setTextColor(if (on) 0xFF1A2440.toInt() else 0xFFFFFFFF.toInt())
-            if (on) setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (on) 0xFF1A2440.toInt() else TEXT)
+            if (on) typeface = Fonts.medium(context)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { if (gap) marginStart = (8 * dp).toInt() }
         }

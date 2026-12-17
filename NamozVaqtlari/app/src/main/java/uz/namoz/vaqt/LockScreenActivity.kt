@@ -2,7 +2,6 @@ package uz.namoz.vaqt
 
 import android.app.Activity
 import android.app.KeyguardManager
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -231,13 +230,13 @@ class LockScreenActivity : Activity() {
             if (d.screenOver) {
                 screen.text = "⚠ Ekran vaqti cheklovdan oshdi: ${ScreenTime.short(it)} / ${ScreenTime.short(d.screenLimitMs)}"
                 screen.setBackgroundResource(R.drawable.screen_over)
-                screen.setTextColor(0xFFFFFFFF.toInt())
-                screen.setTypeface(null, Typeface.BOLD)
+                screen.setTextColor(TEXT)
+                screen.typeface = Fonts.medium(this)
             } else {
                 screen.text = "Ekran vaqti: ${ScreenTime.withLimit(it, d.settings.screenLimitMin)}"
                 screen.background = null
                 screen.setTextColor(0xFFE6EBF7.toInt())
-                screen.setTypeface(null, Typeface.NORMAL)
+                screen.typeface = Fonts.regular(this)
             }
         }
     }
@@ -262,15 +261,16 @@ class LockScreenActivity : Activity() {
                 textSize = 11f
                 maxLines = 1
                 setTextColor(if (isNext) dark else 0xFFDFE6F5.toInt())
-                if (isNext) setTypeface(typeface, Typeface.BOLD)
+                if (isNext) typeface = Fonts.medium(context)
             })
             addView(TextView(context).apply {
                 text = Timeline.fmt(e.time)
                 gravity = Gravity.CENTER
                 textSize = 14f
                 maxLines = 1
-                setTextColor(if (isNext) dark else 0xFFFFFFFF.toInt())
-                typeface = Typeface.create(if (isNext) "sans-serif-black" else "sans-serif-medium", Typeface.NORMAL)
+                setTextColor(if (isNext) dark else TEXT)
+                typeface = Fonts.medium(context)
+                fontFeatureSettings = "tnum"
             })
         }
     }
@@ -286,7 +286,7 @@ class LockScreenActivity : Activity() {
             setCompoundDrawablesRelativeWithIntrinsicBounds(
                 if (item.done) R.drawable.ic_check_on else R.drawable.ic_check_off, 0, 0, 0,
             )
-            setTextColor(if (item.done) 0xFFC9D2E8.toInt() else 0xFFFFFFFF.toInt())
+            setTextColor(if (item.done) 0xFFC9D2E8.toInt() else TEXT)
             paintFlags = if (item.done) paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
             else paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
             isLongClickable = true

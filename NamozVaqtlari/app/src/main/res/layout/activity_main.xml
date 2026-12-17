@@ -17,7 +17,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/roboto_medium"
             android:gravity="center"
             android:textColor="#FFFFFF"
             android:textSize="16sp" />
@@ -26,7 +26,7 @@
             android:id="@+id/clock"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-black"
+            android:fontFamily="@font/roboto_medium"
             android:gravity="center"
             android:includeFontPadding="false"
             android:letterSpacing="-0.03"
@@ -63,7 +63,7 @@
                 android:id="@+id/nextTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-black"
+                android:fontFamily="@font/roboto_medium"
                 android:textColor="#FFFFFF"
                 android:textSize="52sp" />
 
@@ -96,7 +96,7 @@
                     android:id="@+id/wxTemp"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-black"
+                    android:fontFamily="@font/roboto_medium"
                     android:textColor="#FFFFFF"
                     android:textSize="44sp" />
 

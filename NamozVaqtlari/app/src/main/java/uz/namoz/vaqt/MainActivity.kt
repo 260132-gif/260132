@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings as AndroidSettings
 import android.widget.EditText
-import android.graphics.Typeface
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -85,15 +84,15 @@ class MainActivity : Activity() {
                 addView(TextView(context).apply {
                     text = (if (i == cur) "● " else "") + z.name
                     textSize = 16f
-                    setTextColor(0xFFFFFFFF.toInt())
-                    if (i == cur) setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(TEXT)
+                    if (i == cur) typeface = Fonts.medium(context)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 addView(TextView(context).apply {
                     text = "${z.count} marta"
                     textSize = 16f
                     setTextColor(0xFFE6EBF7.toInt())
-                    setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+                    typeface = Fonts.medium(context)
                 })
                 setOnClickListener {
                     TasbehStore.select(this@MainActivity, i)
@@ -332,7 +331,7 @@ class MainActivity : Activity() {
                 textSize = 16f
                 minHeight = (44 * dp).toInt()
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setTextColor(if (it.done) 0xFFBAC4E2.toInt() else 0xFFFFFFFF.toInt())
+                setTextColor(if (it.done) 0xFFBAC4E2.toInt() else TEXT)
                 if (it.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
                 setOnClickListener {
                     Plans.toggle(this@MainActivity, day, i)
@@ -396,7 +395,7 @@ class MainActivity : Activity() {
                 text = if (ok == null) "Ochish" else "Ruxsat"
                 isAllCaps = false
                 textSize = 13f
-                setTextColor(0xFFFFFFFF.toInt())
+                setTextColor(TEXT)
                 setBackgroundResource(R.drawable.button)
                 minWidth = 0
                 minimumWidth = 0
@@ -561,15 +560,16 @@ class MainActivity : Activity() {
         val name = TextView(this).apply {
             text = e.kind.title
             textSize = 17f
-            setTextColor(if (isNext) 0xFF1A2440.toInt() else 0xFFFFFFFF.toInt())
-            if (isNext) setTypeface(typeface, Typeface.BOLD)
+            setTextColor(if (isNext) 0xFF1A2440.toInt() else TEXT)
+            if (isNext) typeface = Fonts.medium(context)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val time = TextView(this).apply {
             text = if (e.end != null) "${Timeline.fmt(e.time)} – ${Timeline.fmt(e.end)}" else Timeline.fmt(e.time)
             textSize = 18f
             setTextColor(if (isNext) 0xFF1A2440.toInt() else 0xFFE6EBF7.toInt())
-            setTypeface(Typeface.MONOSPACE, if (isNext) Typeface.BOLD else Typeface.NORMAL)
+            typeface = if (isNext) Fonts.medium(context) else Fonts.regular(context)
+            fontFeatureSettings = "tnum"
         }
         line.addView(icon)
         line.addView(name)
