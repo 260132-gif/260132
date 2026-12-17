@@ -28,7 +28,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/roboto_medium"
                 android:gravity="center"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="16sp" />
 
             <TextView
@@ -40,7 +40,7 @@
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:letterSpacing="-0.03"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="108dp" />
 
             <TextView
@@ -95,7 +95,7 @@
                         android:fontFamily="@font/roboto_medium"
                         android:gravity="center_vertical"
                         android:maxLines="1"
-                        android:textColor="#FFFFFF" />
+                        android:textColor="#EEF1F8" />
 
                     <TextView
                         android:id="@+id/lNextTime"
@@ -129,7 +129,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/roboto_medium"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#EEF1F8"
                         android:textSize="32sp" />
 
                     <TextView
@@ -225,7 +225,7 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/roboto_medium"
             android:text="Ochish uchun yuqoriga suring"
-            android:textColor="#FFFFFF"
+            android:textColor="#EEF1F8"
             android:textSize="14sp" />
 
         <View

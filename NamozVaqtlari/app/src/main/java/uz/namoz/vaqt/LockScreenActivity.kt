@@ -297,7 +297,13 @@ class LockScreenActivity : Activity() {
         val dp = resources.displayMetrics.density
         val indexed = d.plans.withIndex().toList()
         // Oraliq belgilanmagan rejalar (eski usul) — oddiy ro'yxat
-        indexed.filter { it.value.slot !in 0..4 }.forEach { box.addView(planRow(d.planDate, it.index, it.value)) }
+        val free = indexed.filter { it.value.slot !in 0..4 }
+        if (free.isNotEmpty() && free.size != indexed.size) {
+            val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            sectionHeader(wrap, "Istalgan vaqtda", "${free.count { it.value.done }}/${free.size}", 0xFFAEB8D6.toInt())
+            box.addView(wrap)
+        }
+        free.forEach { box.addView(planRow(d.planDate, it.index, it.value)) }
         for (slot in 0..4) {
             val list = indexed.filter { it.value.slot == slot }
             if (list.isEmpty()) continue

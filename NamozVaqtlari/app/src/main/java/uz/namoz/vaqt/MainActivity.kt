@@ -110,7 +110,7 @@ class MainActivity : Activity() {
     private lateinit var rowsBox: LinearLayout
     private lateinit var regionSpinner: Spinner
     private lateinit var citySpinner: Spinner
-    private lateinit var plansEdit: EditText
+    private val plansEdits = mutableListOf<EditText>()
     private var plansDate: java.time.LocalDate = Plans.tomorrow()
     private lateinit var plansStatus: TextView
     private lateinit var screenText: TextView
@@ -148,7 +148,7 @@ class MainActivity : Activity() {
         rowsBox = findViewById(R.id.rows)
         regionSpinner = findViewById(R.id.regionSpinner)
         citySpinner = findViewById(R.id.citySpinner)
-        plansEdit = findViewById(R.id.plansEdit)
+        buildPlanFields()
         plansStatus = findViewById(R.id.plansStatus)
         screenText = findViewById(R.id.screenText)
         screenButton = findViewById(R.id.screenButton)
@@ -163,10 +163,10 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.lockTest).setOnClickListener {
             startActivity(Intent(this, LockScreenActivity::class.java))
         }
-        plansEdit.setText(Plans.text(this, plansDate))
+        fillPlanFields()
         findViewById<Button>(R.id.plansSave).setOnClickListener { savePlans() }
         findViewById<Button>(R.id.plansClear).setOnClickListener {
-            plansEdit.setText("")
+            plansEdits.forEach { it.setText("") }
             savePlans()
         }
         screenButton.setOnClickListener {
@@ -284,10 +284,63 @@ class MainActivity : Activity() {
     }
 
     private fun savePlans() {
-        Plans.saveText(this, plansDate, plansEdit.text.toString())
+        Plans.saveSlots(this, plansDate, plansEdits.map { it.text.toString() })
         LockNotifier.refresh(this)
         renderPlansStatus()
         toast(if (Plans.items(this, plansDate).isEmpty()) "Rejalar tozalandi" else "Saqlandi — ertaga blokirovka ekranida chiqadi")
+    }
+
+    /** Har bir namoz oralig'i uchun sarlavha va yozish maydoni. */
+    private fun buildPlanFields() {
+        val box = findViewById<LinearLayout>(R.id.plansSlots)
+        val dp = resources.displayMetrics.density
+        for (k in 0..5) {
+            val head = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, (12 * dp).toInt(), 0, (4 * dp).toInt())
+            }
+            head.addView(TextView(this).apply {
+                text = if (k < 5) Slots.NAMES[k] else "Istalgan vaqtda"
+                textSize = 14f
+                setTextColor(TEXT)
+                typeface = Fonts.medium(context)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(TextView(this).apply {
+                tag = "slotTime$k"
+                textSize = 13f
+                setTextColor(0xFFBAC4E2.toInt())
+                fontFeatureSettings = "tnum"
+            })
+            box.addView(head)
+            val e = EditText(this).apply {
+                setBackgroundResource(R.drawable.input)
+                gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                hint = if (k < 5) "Reja yozing…" else "Vaqti muhim bo'lmagan ishlar"
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                    android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                minLines = 1
+                setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
+                setTextColor(TEXT)
+                setHintTextColor(0xFF8A96B8.toInt())
+                textSize = 16f
+            }
+            plansEdits.add(e)
+            box.addView(e, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    /** Maydonlarni saqlangan rejalar bilan to'ldiradi; sarlavhalarda ertangi namoz vaqtlari. */
+    private fun fillPlanFields() {
+        Plans.slotTexts(this, plansDate).forEachIndexed { k, t -> plansEdits[k].setText(t) }
+        val s = Settings.load(this)
+        val t = PrayerCalc.compute(plansDate, s.lat, s.lng, s.zone, s.method, s.hanafi)
+        val f = Timeline::fmt
+        val times = listOf(
+            "${f(t.fajr)} – ${f(t.dhuhr)}", "${f(t.dhuhr)} – ${f(t.asr)}", "${f(t.asr)} – ${f(t.sunset)}",
+            "${f(t.sunset)} – ${f(t.isha)}", "${f(t.isha)} dan", "",
+        )
+        val box = findViewById<LinearLayout>(R.id.plansSlots)
+        times.forEachIndexed { k, v -> box.findViewWithTag<TextView>("slotTime$k")?.text = v }
     }
 
     private fun dayName(d: java.time.LocalDate) =
@@ -298,10 +351,10 @@ class MainActivity : Activity() {
         val tomorrow = Plans.tomorrow()
         if (tomorrow != plansDate) {
             plansDate = tomorrow
-            plansEdit.setText(Plans.text(this, plansDate))
+            fillPlanFields()
         }
         findViewById<TextView>(R.id.plansHint).text =
-            "Uxlashdan oldin yozing — ${dayName(plansDate)} kuni blokirovka ekranida \"Bugungi rejalar\" bo'lib chiqadi."
+            "Uxlashdan oldin yozing — ${dayName(plansDate)} kuni blokirovka ekranida namoz vaqtlari bo'yicha chiqadi. Har bir ishni yangi qatordan yozing."
         val n = Plans.items(this, plansDate).size
         plansStatus.text = if (n == 0) "Ertaga uchun hali reja yo'q." else "Ertaga uchun: $n ta ish"
         renderToday()
@@ -325,7 +378,20 @@ class MainActivity : Activity() {
             else -> "${pr.total} ta ishdan ${pr.done} tasi bajarildi. Belgilash uchun ustiga bosing."
         }
         val dp = resources.displayMetrics.density
-        items.forEachIndexed { i, it ->
+        val grouped = items.withIndex().sortedBy { if (it.value.slot in 0..4) it.value.slot else -1 }
+        var lastSlot = -2
+        grouped.forEach { (i, it) ->
+            val slot = if (it.slot in 0..4) it.slot else -1
+            if (slot != lastSlot && items.any { x -> x.slot in 0..4 }) {
+                lastSlot = slot
+                list.addView(TextView(this).apply {
+                    text = if (slot >= 0) Slots.NAMES[slot] else "Istalgan vaqtda"
+                    textSize = 13f
+                    setTextColor(0xFFFFD77A.toInt())
+                    typeface = Fonts.medium(context)
+                    setPadding(0, (10 * dp).toInt(), 0, 0)
+                })
+            }
             list.addView(TextView(this).apply {
                 text = (if (it.done) "✓  " else "○  ") + it.text
                 textSize = 16f

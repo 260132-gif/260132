@@ -60,6 +60,19 @@ object Plans {
         write(ctx, date, list)
     }
 
+    /** Muharrir uchun: 0..4 — namoz oraliqlari, 5 — "Istalgan vaqtda" (oraliqsiz). */
+    fun slotTexts(ctx: Context, date: LocalDate): List<String> {
+        val list = items(ctx, date)
+        return (0..5).map { k -> list.filter { (if (it.slot in 0..4) it.slot else 5) == k }.joinToString("\n") { it.text } }
+    }
+
+    /** Muharrirdan saqlash; avval bajarilgan ishlar belgisi saqlanib qoladi. */
+    fun saveSlots(ctx: Context, date: LocalDate, texts: List<String>) {
+        val doneBefore = items(ctx, date).filter { it.done }.map { it.text }.toMutableList()
+        val list = texts.flatMapIndexed { k, t -> parse(t).map { Item(it, doneBefore.remove(it), if (k in 0..4) k else -1) } }
+        write(ctx, date, list)
+    }
+
     /** Tayyor ro'yxatni saqlash (oraliqlari bilan). */
     fun saveItems(ctx: Context, date: LocalDate, list: List<Item>) = write(ctx, date, list)
 

@@ -19,7 +19,7 @@
             android:layout_marginTop="6dp"
             android:fontFamily="@font/roboto_medium"
             android:gravity="center"
-            android:textColor="#FFFFFF"
+            android:textColor="#EEF1F8"
             android:textSize="16sp" />
 
         <TextView
@@ -30,7 +30,7 @@
             android:gravity="center"
             android:includeFontPadding="false"
             android:letterSpacing="-0.03"
-            android:textColor="#FFFFFF"
+            android:textColor="#EEF1F8"
             android:textSize="88dp" />
 
         <TextView
@@ -64,7 +64,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/roboto_medium"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="52sp" />
 
             <TextView
@@ -97,7 +97,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/roboto_medium"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#EEF1F8"
                     android:textSize="44sp" />
 
                 <LinearLayout
@@ -111,7 +111,7 @@
                         android:id="@+id/wxPhrase"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#EEF1F8"
                         android:textSize="17sp"
                         android:textStyle="bold" />
 
@@ -162,7 +162,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="🔒 Blokirovka ekrani"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
@@ -172,7 +172,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Telefon yoqilganda katta ekran"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="15sp" />
 
             <TextView
@@ -197,7 +197,7 @@
                 android:background="@drawable/button_outline"
                 android:text="Ko'rib chiqish"
                 android:textAllCaps="false"
-                android:textColor="#FFFFFF" />
+                android:textColor="#EEF1F8" />
         </LinearLayout>
 
         <!-- Ertangi rejalar -->
@@ -222,7 +222,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="✅ Bugungi rejalar"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#EEF1F8"
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
@@ -272,7 +272,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="📝 Ertangi rejalar"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
@@ -284,20 +284,12 @@
                 android:textColor="#BAC4E2"
                 android:textSize="13sp" />
 
-            <EditText
-                android:id="@+id/plansEdit"
+            <!-- Har bir namoz oralig'i uchun alohida maydon (MainActivity to'ldiradi) -->
+            <LinearLayout
+                android:id="@+id/plansSlots"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/input"
-                android:gravity="top|start"
-                android:hint="Har bir ishni yangi qatordan yozing.\nMasalan: Bozorga borish"
-                android:inputType="textMultiLine|textCapSentences"
-                android:minLines="4"
-                android:padding="12dp"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#9AA6C8"
-                android:textSize="16sp" />
+                android:orientation="vertical" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -313,7 +305,7 @@
                     android:background="@drawable/button"
                     android:text="Saqlash"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#EEF1F8" />
 
                 <Button
                     android:id="@+id/plansClear"
@@ -324,7 +316,7 @@
                     android:background="@drawable/button_outline"
                     android:text="Tozalash"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#EEF1F8" />
             </LinearLayout>
 
             <TextView
@@ -349,7 +341,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="📿 Tasbeh"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
@@ -382,7 +374,7 @@
                     android:background="@drawable/button"
                     android:text="Ochish"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#EEF1F8" />
 
                 <Button
                     android:id="@+id/tasbehAdd"
@@ -393,7 +385,7 @@
                     android:background="@drawable/button_outline"
                     android:text="＋ Zikr qo'shish"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF" />
+                    android:textColor="#EEF1F8" />
             </LinearLayout>
         </LinearLayout>
 
@@ -410,7 +402,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="📱 Ekran vaqti"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
@@ -454,7 +446,7 @@
                 android:background="@drawable/button"
                 android:text="Ruxsat berish"
                 android:textAllCaps="false"
-                android:textColor="#FFFFFF" />
+                android:textColor="#EEF1F8" />
         </LinearLayout>
 
         <!-- Sozlamalar -->
@@ -470,7 +462,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Sozlamalar"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="17sp"
                 android:textStyle="bold" />
 
@@ -480,7 +472,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:text="Blokirovka ekranida ko'rsatish"
-                android:textColor="#FFFFFF"
+                android:textColor="#EEF1F8"
                 android:textSize="15sp" />
 
             <TextView style="@style/Label" android:text="Viloyat" />
@@ -505,7 +497,7 @@
                 android:background="@drawable/button"
                 android:text="📍 GPS orqali aniqlash"
                 android:textAllCaps="false"
-                android:textColor="#FFFFFF" />
+                android:textColor="#EEF1F8" />
 
             <TextView style="@style/Label" android:text="Mavzu (fon)" />
             <Spinner

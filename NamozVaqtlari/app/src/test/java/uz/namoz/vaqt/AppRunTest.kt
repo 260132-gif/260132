@@ -74,7 +74,16 @@ class AppRunTest {
         today.getChildAt(1).performClick()
         assertEquals("67%", activity.findViewById<android.widget.TextView>(R.id.todayPercent).text.toString())
         // Ertangi rejalar muharriri ertangi kunni ko'rsatadi
-        assertEquals("Dars tayyorlash", activity.findViewById<android.widget.EditText>(R.id.plansEdit).text.toString())
+        // Oraliqsiz eski reja — "Istalgan vaqtda" maydonida (6-maydon)
+        val fields = activity.findViewById<android.widget.LinearLayout>(R.id.plansSlots)
+        val edits = (0 until fields.childCount).map { fields.getChildAt(it) }.filterIsInstance<android.widget.EditText>()
+        assertEquals(6, edits.size)
+        assertEquals("Dars tayyorlash", edits[5].text.toString())
+        // Peshin–Asr maydoniga yozib saqlash — reja shu oraliqqa tushadi
+        edits[1].setText("Sport zal\nKitob o'qish")
+        activity.findViewById<android.widget.Button>(R.id.plansSave).performClick()
+        val saved = Plans.items(app, Plans.tomorrow())
+        assertEquals(listOf("Sport zal" to 1, "Kitob o'qish" to 1, "Dars tayyorlash" to -1), saved.map { it.text to it.slot })
         assertTrue(activity.findViewById<android.widget.TextView>(R.id.screenText).text.contains("Cheklovdan oshdi"))
         save(root, "main-plans", 1233, 0)
 
